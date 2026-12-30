@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate stable release tags and keep tag-derived versions out of tracked files."""
+"""Validate stable release tags and confirm Maven Central publication."""
 import argparse
 import os
 from pathlib import Path
@@ -36,6 +36,15 @@ def git(*args):
     return subprocess.check_output(["git", *args], text=True, cwd=ROOT).strip()
 
 
+def stable_tags(ref):
+    for tag in git("tag", "--merged", ref, "--list", "v*").splitlines():
+        try:
+            parts, _ = parse_version(tag[1:])
+        except ValueError:
+            continue
+        yield tag, parts
+
+
 def validate_tag(tag):
     if not tag.startswith("v"):
         raise ValueError("Release tags must have the form vX.Y.Z.")
@@ -46,14 +55,8 @@ def validate_tag(tag):
         raise ValueError("The checked-out commit must match the pushed tag.")
     if subprocess.run(["git", "merge-base", "--is-ancestor", head, "refs/remotes/origin/main"], cwd=ROOT).returncode:
         raise ValueError("Release tags must point to a commit reachable from origin/main.")
-    for other in git("tag", "--merged", "origin/main", "--list", "v*").splitlines():
-        if other == tag:
-            continue
-        try:
-            previous, _ = parse_version(other[1:])
-        except ValueError:
-            continue
-        if previous >= parts:
+    for other, previous in stable_tags("origin/main"):
+        if other != tag and previous >= parts:
             raise ValueError(f"Release version must be newer than existing main tag {other}.")
     return version, code
 
@@ -62,11 +65,11 @@ def central_url(group, artifact, suffix):
     return f"https://repo.maven.apache.org/maven2/{group.replace('.', '/')}/{artifact}/{suffix}"
 
 
-def fetch(url):
+def fetch(url, *, limit=None):
     request = urllib.request.Request(url, headers={"User-Agent": "DirectStream-release-ci"})
     try:
         with urllib.request.urlopen(request, timeout=30) as response:
-            return response.read()
+            return response.read(limit)
     except urllib.error.HTTPError as error:
         if error.code == 404:
             return None
@@ -91,16 +94,29 @@ def require_unpublished(group, version):
 
 def wait_for_publication(group, version, timeout):
     deadline = time.monotonic() + timeout
-    pending = set(ARTIFACTS)
+    # Check the files consumed by Maven and Gradle. Read only the ZIP header of
+    # each Android archive so the runner doesn't download the native SDK.
+    pending = {
+        f"{artifact}-{version}.{ext}": artifact
+        for artifact in ARTIFACTS
+        for ext in ("pom", "module", "aar")
+    }
     while pending:
-        for artifact in tuple(pending):
-            if fetch(central_url(group, artifact, f"{version}/{artifact}-{version}.pom")) is not None:
-                pending.remove(artifact)
+        for filename, artifact in list(pending.items()):
+            url = central_url(group, artifact, f"{version}/{filename}")
+            prefix = fetch(url, limit=4)
+            if prefix is None:
+                continue
+            if not prefix or (filename.endswith(".aar") and prefix != b"PK\x03\x04"):
+                raise ValueError(f"Unexpected Maven Central response for {filename}.")
+            del pending[filename]
         if not pending:
             print(f"All five {version} artifacts are available from Maven Central.")
             return
         if time.monotonic() >= deadline:
-            raise TimeoutError("Central propagation timed out. Inspect the existing Portal deployment before rerunning; do not re-upload blindly.")
+            raise TimeoutError(
+                f"Missing on Central: {', '.join(pending)}. Inspect the deployment before retrying availability."
+            )
         time.sleep(min(30, max(0, deadline - time.monotonic())))
 
 
@@ -135,6 +151,6 @@ def main():
 if __name__ == "__main__":
     try:
         main()
-    except (ValueError, RuntimeError, subprocess.CalledProcessError, urllib.error.URLError) as error:
+    except (ValueError, RuntimeError, subprocess.CalledProcessError, urllib.error.URLError, TimeoutError) as error:
         print(f"Release check failed: {error}", file=sys.stderr)
         raise SystemExit(1)
