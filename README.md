@@ -36,7 +36,7 @@ dependencyResolutionManagement {
 }
 ```
 
-Then add this to your Compose-enabled application module (`minSdk = 30`, `compileSdk = 37`):
+Then add this to your Compose-enabled application module (`minSdk = 30`, `compileSdk` 37.1 for current SDK source builds; the published 1.2.0 release supports 37.0):
 
 ```kotlin
 dependencies {
@@ -305,7 +305,7 @@ Then add the SDK and the host's push/coroutine dependencies:
 
 ```kotlin
 android {
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig { minSdk = 30 }
     buildFeatures { compose = true }
 }

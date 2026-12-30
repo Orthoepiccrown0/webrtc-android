@@ -1,5 +1,11 @@
 # CI and tag releases
 
+SDK source builds, the standalone showcase and the Maven-only integration consumer
+compile against Android API 37.1 (minor API level 1), which the current Compose
+BOM requires. CI installs `platforms;android-37.1`; install it locally as well.
+The consumer uses the same Kotlin/Compose toolchain to verify the candidate AARs.
+The minimum and target Android SDK levels are unchanged.
+
 The SDK release workflow publishes all five modules automatically when you push a
 stable `vX.Y.Z` tag whose commit is reachable from `main`. For example, `v1.0.1`
 produces Maven version `1.0.1` and the runtime constant `1.0.1`. The standalone
