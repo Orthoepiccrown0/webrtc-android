@@ -34,7 +34,6 @@ jobs:
     environment: maven-central
     env:
       SDK_VERSION: ${{ needs.preflight.outputs.version }}
-      SHOWCASE_VERSION_CODE: ${{ needs.preflight.outputs.version-code }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -59,7 +58,19 @@ jobs:
           ./gradlew -PsdkVersion="$SDK_VERSION" -PsdkCentralRelease=true validateCentralRelease prepareSdkCentralRelease --no-configuration-cache
           python3 scripts/verify_sdk_publication.py --signed --publications-only
           ./gradlew -PsdkVersion="$SDK_VERSION" -PsdkCentralRelease=true -PsdkAutomaticRelease=true publishSdkToMavenCentral --no-configuration-cache
-      - name: Confirm public Maven Central availability
+
+  availability:
+    needs: [preflight, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    env:
+      SDK_VERSION: ${{ needs.preflight.outputs.version }}
+      SHOWCASE_VERSION_CODE: ${{ needs.preflight.outputs.version-code }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Confirm all public POMs, Gradle metadata and Android archives
         run: python3 scripts/release.py wait --version "$SDK_VERSION" --timeout 1800
       - name: Record release coordinates
         run: |
@@ -69,3 +80,87 @@ jobs:
             printf '`implementation("io.github.orthoepiccrown0:directstream:%s")`\n\n' "$SDK_VERSION"
             printf 'Showcase versionName: `%s`; versionCode: `%s`.\n' "$SDK_VERSION" "$SHOWCASE_VERSION_CODE"
           } >> "$GITHUB_STEP_SUMMARY"
+
+  github-release:
+    needs: [preflight, availability]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Publish generated release notes for the existing tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SDK_VERSION: ${{ needs.preflight.outputs.version }}
+          INSTALLATION: |
+            ## Android SDK
+
+            Add `mavenCentral()` to your repositories and use the starter in your app.
+
+            ```kotlin
+            implementation("io.github.orthoepiccrown0:directstream:${{ needs.preflight.outputs.version }}")
+            ```
+
+            For a custom integration, use the same version of `directstream-api`,
+            `directstream-runtime`, `directstream-ui` or `directstream-firebase`.
+        run: |
+          set -euo pipefail
+          if draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft); then
+            if [[ "$draft" == true ]]; then
+              echo "::error::A draft already exists. Review it before retrying."
+              exit 1
+            fi
+            echo "Keeping the existing GitHub Release and its notes."
+            exit 0
+          fi
+          gh release create "$GITHUB_REF_NAME" --verify-tag --title "DirectStream $SDK_VERSION" \
+            --generate-notes --notes "$INSTALLATION"
+
+  sync-version:
+    needs: [preflight, github-release]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+    env:
+      SDK_VERSION: ${{ needs.preflight.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Open a version and installation documentation pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch="release/directstream-$SDK_VERSION"
+          existing=$(gh api "repos/$GITHUB_REPOSITORY/pulls" --method GET \
+            -f state=all -f base=main -f head="$GITHUB_REPOSITORY_OWNER:$branch" \
+            --jq '.[0].html_url // empty')
+          if [[ -n "$existing" ]]; then
+            echo "Keeping existing pull request: $existing"
+            exit 0
+          fi
+          python3 scripts/update_sdk_version.py "$SDK_VERSION"
+          git add -- gradle.properties README.md docs/README.md docs/PUBLICATION.md
+          if git diff --cached --quiet; then
+            echo "No version update needed."
+            exit 0
+          fi
+          title="Update DirectStream SDK to $SDK_VERSION"
+          if git show-ref --verify --quiet "refs/remotes/origin/$branch"; then
+            # A previous attempt may have pushed successfully before PR creation failed.
+            if ! git diff --cached --quiet "origin/$branch"; then
+              echo "::error::Existing $branch differs from the proposed update. Inspect it before retrying."
+              exit 1
+            fi
+          else
+            git -c user.name='github-actions[bot]' \
+              -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "$title"
+            git push origin "HEAD:refs/heads/$branch"
+          fi
+          gh pr create --base main --head "$branch" --title "$title" \
+            --body "Use the published $GITHUB_REF_NAME artifacts for the showcase and installation examples. Review before merging."

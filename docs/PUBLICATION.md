@@ -1,7 +1,9 @@
 # Maven Central publication
 
 For automatic releases from `vX.Y.Z` tags on `main`, use [CI and tag releases](CI.md).
-That workflow explicitly enables automatic Central release; local publishing stays manual by default.
+That workflow enables automatic Central publication, checks public availability,
+publishes GitHub release notes and opens a version update PR. Local publishing
+stays manual by default.
 
 The Maven Central namespace supplied for this project is `io.github.orthoepiccrown0`.
 All five Android artifacts use the root `sdkGroup` and `sdkVersion` properties:
@@ -126,19 +128,19 @@ deployment, and publish it manually in [Central Portal](https://central.sonatype
 Missing opt-in, signing key or token properties fail before Central preparation/upload.
 No command requires your showcase Firebase configuration or APK signing key.
 
-Once Central reports the deployment published, verify a clean external consumer
-using only `google()` and `mavenCentral()`, then tag the matching Git commit
-`v1.0.0`, create release notes and update the README availability status.
-Published Central versions cannot be overwritten; fixes require a new version.
+For routine releases, push the stable tag first and let the workflow upload.
+If you published manually, avoid triggering a second upload for the same version.
+Confirm all five modules are public, then handle the release notes and version
+PR manually. Published Central versions cannot be overwritten.
 See [Central requirements](https://central.sonatype.org/publish/requirements/) and
 [the publishing plugin workflow](https://vanniktech.github.io/gradle-maven-publish-plugin/central/).
 
 ## Versioning and compatibility
 
 Root `sdkGroup` / `sdkVersion` drive all five publications; CI overrides `sdkVersion`
-from its validated tag without editing tracked files. `sdkVersion` also drives
-`DIRECT_STREAM_VERSION`. Update pinned consumer coordinates and examples for each
-release. The runtime version remains a compile-time constant, so rebuild consumers
+from its validated tag during the build. `sdkVersion` also drives
+`DIRECT_STREAM_VERSION`. Merge the post-publication PR to advance the developer
+default and current examples. The runtime version remains a compile-time constant, so rebuild consumers
 when upgrading. Patch releases are compatible fixes; minor releases add compatible
 APIs/capabilities; major releases contain breaking API/behavior changes or raised
 minimum Android/build requirements.
