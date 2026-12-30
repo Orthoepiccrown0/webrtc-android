@@ -3,7 +3,7 @@ import java.util.Properties
 // Host-only release signing. The SDK never owns an application's signing identity.
 val localSigning =
     Properties().apply {
-        rootProject.file("signing.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+        project.file("signing.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
     }
 val signingEnvironment =
     mapOf(
@@ -21,7 +21,7 @@ if (configured) {
     require(releaseCredentials.values.all { it.isNotBlank() }) {
         "Release signing is incomplete. Set all four entries in signing.properties or DIRECTSTREAM_* signing variables."
     }
-    val releaseStore = rootProject.file(releaseCredentials.getValue("storeFile"))
+    val releaseStore = project.file(releaseCredentials.getValue("storeFile"))
     require(releaseStore.isFile) { "Configured release keystore file does not exist." }
 }
 

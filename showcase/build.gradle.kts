@@ -6,90 +6,87 @@ plugins {
     alias(libs.plugins.ksp)
 }
 
-apply(from = rootProject.file("gradle/sample-configuration.gradle.kts"))
-
-apply(from = rootProject.file("gradle/release-signing.gradle.kts"))
-
-@Suppress("UNCHECKED_CAST")
-val sampleSettings = extra["directStreamSampleSettings"] as Map<String, String>
+apply(from = "gradle/sample-configuration.gradle.kts")
+apply(from = "gradle/release-signing.gradle.kts")
 
 @Suppress("UNCHECKED_CAST")
-val releaseSigning = extra["directStreamReleaseSigning"] as Map<String, String>
+fun settingsMap(name: String) = extra[name] as Map<String, String>
 
-fun config(name: String) = sampleSettings.getValue(name)
+val sampleSettings = settingsMap("directStreamSampleSettings")
+val releaseSigning = settingsMap("directStreamReleaseSigning")
+val localSdk = findProject(":sdk-starter")
+val sdkVersion = if (localSdk == null) libs.versions.directStream.get()
+    else providers.gradleProperty("sdkVersion").get()
 
-fun quoted(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
+fun config(key: String) = sampleSettings.getValue(key)
 
-// Published SDK by default; opt in to project modules only while developing the SDK.
-val showcaseUseLocalSdk =
-    providers.gradleProperty("showcaseUseLocalSdk").map(String::toBoolean).getOrElse(false)
-val sdkGroup = providers.gradleProperty("sdkGroup").get()
-val sdkVersion = providers.gradleProperty("sdkVersion").get()
+fun quoted(value: String): String =
+    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
 
-require(Regex("""(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)""").matches(sdkVersion)) {
-    "Use a stable X.Y.Z SDK version without a prefix, leading zeros or suffix."
+fun androidVersionCode(version: String): Int {
+    val component = Regex("0|[1-9][0-9]{0,3}")
+    val parts = version.split('.')
+    require(parts.size == 3 && parts.all(component::matches)) {
+        "Use a stable X.Y.Z SDK version without a prefix, leading zeros or suffix."
+    }
+    val (major, minor, patch) = parts.map(String::toInt)
+    require(major in 0..2099 && minor in 0..999 && patch in 0..999) {
+        "SDK version components must be in range 0–2099 for major and 0–999 for minor and patch."
+    }
+    val code = major * 1_000_000 + minor * 1_000 + patch
+    require(code > 0) { "Android versionCode must be positive." }
+    return code
 }
-
-val versionParts = sdkVersion.split(".").map(String::toInt)
-
-require(
-    versionParts.size == 3 &&
-        versionParts[0] in 0..2099 &&
-        versionParts[1] in 0..999 &&
-        versionParts[2] in 0..999,
-) {
-    "Use a stable X.Y.Z SDK version (major <= 2099, minor/patch <= 999)."
-}
-
-val sdkVersionCode = versionParts[0] * 1_000_000 + versionParts[1] * 1_000 + versionParts[2]
-
-require(sdkVersionCode > 0) { "Android versionCode must be positive." }
 
 android {
     ndkVersion = libs.versions.ndk.get()
     namespace = "com.epiccrown.directstream.showcase"
     compileSdk {
-        version = release(37)
+        version = release(37) { minorApiLevel = 1 }
     }
 
     defaultConfig {
         applicationId = "com.epiccrown.webrtctest"
         minSdk = 30
         targetSdk = 37
-        versionCode = sdkVersionCode
         versionName = sdkVersion
+        versionCode = androidVersionCode(sdkVersion)
 
         testInstrumentationRunner =
             providers
                 .gradleProperty("directStreamTestRunner")
                 .getOrElse("androidx.test.runner.AndroidJUnitRunner")
-        listOf("PROJECT_ID", "APPLICATION_ID", "API_KEY", "DATABASE_URL", "SENDER_ID", "WORKER_URL")
-            .forEach {
-                buildConfigField("String", it, quoted(config(it)))
-            }
-        buildConfigField("boolean", "FORCE_RELAY", config("FORCE_RELAY").ifBlank { "false" })
-        resValue("string", "google_app_id", config("APPLICATION_ID"))
-        resValue("string", "google_api_key", config("API_KEY"))
-        resValue("string", "project_id", config("PROJECT_ID"))
-        resValue("string", "firebase_database_url", config("DATABASE_URL"))
-        resValue("string", "gcm_defaultSenderId", config("SENDER_ID"))
+
+        // The SDK provider and Firebase's default app must use the same client.
+        val firebaseResources = mapOf(
+            "APPLICATION_ID" to "google_app_id",
+            "API_KEY" to "google_api_key",
+            "PROJECT_ID" to "project_id",
+            "DATABASE_URL" to "firebase_database_url",
+            "SENDER_ID" to "gcm_defaultSenderId",
+        )
+        firebaseResources.forEach { (key, resource) ->
+            val field = if (key == "APPLICATION_ID") "FIREBASE_APP_ID" else key
+            val value = config(key)
+            buildConfigField("String", field, quoted(value))
+            resValue("string", resource, value)
+        }
+        buildConfigField("String", "WORKER_URL", quoted(config("WORKER_URL")))
+        buildConfigField("boolean", "FORCE_RELAY", config("FORCE_RELAY"))
     }
 
-    signingConfigs {
-        if (releaseSigning.isNotEmpty()) {
-            create("localRelease") {
-                storeFile = rootProject.file(releaseSigning.getValue("storeFile"))
-                storePassword = releaseSigning.getValue("storePassword")
-                keyAlias = releaseSigning.getValue("keyAlias")
-                keyPassword = releaseSigning.getValue("keyPassword")
-            }
+    if (releaseSigning.isNotEmpty()) {
+        signingConfigs.create("localRelease") {
+            storeFile = project.file(releaseSigning.getValue("storeFile"))
+            storePassword = releaseSigning.getValue("storePassword")
+            keyAlias = releaseSigning.getValue("keyAlias")
+            keyPassword = releaseSigning.getValue("keyPassword")
         }
     }
+
     buildTypes {
         release {
-            if (releaseSigning.isNotEmpty()) {
-                signingConfig = signingConfigs.getByName("localRelease")
-            }
+            signingConfig = signingConfigs.findByName("localRelease")
             isDebuggable = false
             ndk.debugSymbolLevel = "SYMBOL_TABLE"
             optimization {
@@ -97,10 +94,12 @@ android {
             }
         }
     }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
+
     buildFeatures {
         buildConfig = true
         resValues = true
@@ -109,46 +108,33 @@ android {
 }
 
 dependencies {
-    if (showcaseUseLocalSdk) {
-        implementation(project(":sdk-starter"))
-    } else {
-        implementation("$sdkGroup:directstream:$sdkVersion")
-    }
-    implementation(libs.coroutines.tasks)
-    implementation(libs.timber)
+    // Use the published SDK unless developing the SDK locally.
+    if (localSdk != null) implementation(localSdk) else implementation(libs.direct.stream)
 
-    implementation(libs.androidx.navigation3.runtime)
-    implementation(libs.androidx.navigation3.ui)
-    implementation(libs.kotlinx.serialization.json)
-    implementation(libs.zxing)
-    implementation(libs.androidx.compose.material.icons.core)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.bundles.lifecycle)
+    implementation(libs.bundles.navigation)
 
-    implementation(libs.firebase.messaging)
-    implementation(platform(libs.firebase.bom))
-    androidTestImplementation(platform(libs.firebase.bom))
-    androidTestImplementation(libs.firebase.auth)
-    androidTestImplementation("androidx.test:core:1.7.0")
-    androidTestImplementation("androidx.test:runner:1.7.0")
-    androidTestImplementation(libs.webrtc)
+    implementation(platform(libs.androidx.compose.bom))
+    implementation(libs.bundles.compose)
+    debugImplementation(libs.androidx.compose.ui.tooling)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.androidx.lifecycle.runtime.compose)
-    implementation(libs.androidx.lifecycle.viewmodel.compose)
-    implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
-    implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.activity.compose)
-    implementation(libs.androidx.compose.material3)
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.core.ktx)
-    implementation(libs.androidx.lifecycle.runtime.ktx)
+
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.coroutines.tasks)
+
+    implementation(libs.bundles.qr)
+    implementation(libs.kotlinx.serialization.json)
+    implementation(libs.timber)
+
     testImplementation(libs.junit)
+    androidTestImplementation(platform(libs.firebase.bom))
+    androidTestImplementation(libs.firebase.auth)
+    androidTestImplementation(libs.webrtc)
     androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation("androidx.test:rules:1.7.0")
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
-    debugImplementation(libs.androidx.compose.ui.tooling)
+    androidTestImplementation(libs.bundles.android.testing)
 }

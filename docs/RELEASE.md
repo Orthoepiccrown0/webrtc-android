@@ -51,7 +51,7 @@ R8 optimizes DEX and resources, not the prebuilt native WebRTC implementation.
 
 The showcase reads a host-owned release signing identity when configured. A clean checkout does not include private signing credentials. SDK library artifacts do not use the APK signing key.
 
-Private, Git-ignored files:
+Private, Git-ignored files under `showcase/`:
 
 - `signing/directstream-release.p12`: PKCS#12 keystore containing the private key.
 - `signing.properties`: keystore path, alias and passwords.
@@ -61,9 +61,9 @@ Back up the keystore and properties securely before distributing the app. Retain
 the same identity for future updates; generating a replacement key does not update
 apps signed with the previous key. Restrict private-file permissions to their owner. Do not paste their contents into logs or commit them.
 
-Restore your existing identity or copy `signing.properties.example`
-to `signing.properties` and supply your own identity. Paths in `storeFile` are
-relative to the repository root, or absolute. Standard Gradle release tasks sign
+Restore your existing identity or copy `showcase/signing.properties.example`
+to `showcase/signing.properties` and supply your own identity. Paths in `storeFile` are
+relative to `showcase/` or absolute. Standard Gradle release tasks sign
 automatically; no passwords need to be passed on the command line.
 
 For CI, each environment variable overrides its corresponding local property:

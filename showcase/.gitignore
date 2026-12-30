@@ -1,1 +1,13 @@
 /build
+/.gradle/
+/.kotlin/
+/.idea/
+/local.properties
+/signing.properties
+/signing/
+*.jks
+*.keystore
+*.p12
+*.iml
+/webrtc-configuration.properties
+/google-services.json

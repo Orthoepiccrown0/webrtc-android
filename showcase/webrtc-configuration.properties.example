@@ -1,0 +1,20 @@
+# Copy to showcase/webrtc-configuration.properties and rebuild the showcase.
+# Keep this file local. Only use public client settings. Never include server secrets.
+# Use plain values without quotes. Nonblank environment variables take precedence.
+
+# Required even when showcase/google-services.json is present.
+# Example WORKER_URL=https://your-worker.your-subdomain.workers.dev
+WORKER_URL=
+
+# Leave false unless the Worker provides TURN credentials.
+FORCE_RELAY=false
+
+# Firebase defaults come from showcase/google-services.json.
+# Fill in missing fields or all five when configuring without JSON.
+# DATABASE_URL is the Realtime Database HTTPS URL.
+DATABASE_URL=
+# APPLICATION_ID is the Firebase app ID (1:...:android:...), not the Android package.
+APPLICATION_ID=
+PROJECT_ID=
+API_KEY=
+SENDER_ID=

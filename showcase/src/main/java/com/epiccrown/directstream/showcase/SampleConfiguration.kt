@@ -12,7 +12,7 @@ fun sampleConfiguration(context: Context) =
             context,
             FirebaseWorkerConfiguration(
                 BuildConfig.PROJECT_ID,
-                BuildConfig.APPLICATION_ID,
+                BuildConfig.FIREBASE_APP_ID,
                 BuildConfig.API_KEY,
                 BuildConfig.DATABASE_URL,
                 BuildConfig.SENDER_ID,

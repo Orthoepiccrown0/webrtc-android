@@ -26,4 +26,11 @@ dependencyResolutionManagement {
 
 rootProject.name = "DirectStream SDK"
 
-include(":showcase", ":sdk-api", ":sdk", ":sdk-ui", ":sdk-firebase", ":sdk-starter")
+include(":sdk-api", ":sdk", ":sdk-ui", ":sdk-firebase", ":sdk-starter")
+
+// Only source development needs the showcase on the SDK project graph.
+if (providers.gradleProperty("showcaseUseLocalSdk").orNull.toBoolean()) {
+    include(":showcase")
+} else {
+    includeBuild("showcase")
+}

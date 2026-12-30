@@ -2,8 +2,8 @@
 
 The SDK release workflow publishes all five modules automatically when you push a
 stable `vX.Y.Z` tag whose commit is reachable from `main`. For example, `v1.0.1`
-produces Maven version `1.0.1`, the runtime constant `1.0.1`, and showcase
-`versionName = "1.0.1"`. No `v` is included in Maven coordinates.
+produces Maven version `1.0.1` and the runtime constant `1.0.1`. The standalone
+showcase adopts `versionName = "1.0.1"` when the version PR merges.
 
 ## Version names and Android version codes
 
@@ -25,9 +25,9 @@ code positive and below Android's maximum. If an already-distributed APK used a
 larger code, review the numbering scheme before releasing an update to it.
 
 The tag supplies `-PsdkVersion=X.Y.Z` to release builds. Keep the developer default
-in `gradle.properties` on a published version. The showcase and standalone consumer
-use it to resolve artifacts from Maven Central. After publication, review and merge
-the automated version PR to advance that default and the installation examples.
+in `gradle.properties` on a published version. The showcase pins its own dependency
+in `showcase/gradle/libs.versions.toml`. Merge the post-publication PR to advance
+both versions and the installation examples together.
 
 ## Configure GitHub secrets once
 
@@ -123,7 +123,8 @@ The release workflow:
 6. Publishes a [GitHub Release](https://cli.github.com/manual/gh_release_create)
    for that tag with generated notes and the Gradle starter dependency.
 7. Opens a PR from `release/directstream-X.Y.Z` against current `main` to update
-   `gradle.properties`, `README.md`, `docs/README.md` and `docs/PUBLICATION.md`.
+   `gradle.properties`, `showcase/gradle/libs.versions.toml`, `README.md`,
+   `docs/README.md` and `docs/PUBLICATION.md`.
    Review the diff before merging. Close superseded version PRs.
 
 Ordinary pushes to `main`/`codex/**` and pull requests run the verification workflow
@@ -146,7 +147,7 @@ whole workflow after an upload because preflight rejects published versions.
 - **Release creation failed.** Check repository permissions and any draft for
   this tag. Resolve drafts manually, then retry `github-release`. Existing public
   notes are preserved.
-- **PR creation failed.** Check Actions permissions, branch rules and the four
+- **PR creation failed.** Check Actions permissions, branch rules and the five
   files on `main`. Retry `sync-version`. It reuses an identical pushed branch,
   refuses to overwrite a divergent one, and leaves existing PRs (including closed
   ones) alone. If the branch diverged, review it and complete the PR manually.
