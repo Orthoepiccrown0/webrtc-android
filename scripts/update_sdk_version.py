@@ -24,6 +24,7 @@ def update(version):
     coordinates = [f"{group}:{artifact}:{current}`" for artifact in ARTIFACTS]
     references = {
         "gradle.properties": [f"sdkVersion={current}\n"],
+        "showcase/gradle/libs.versions.toml": [f'directStream = "{current}"'],
         "README.md": [
             f"**Version:** `{current}`",
             f"/artifact/{group}/directstream/{current})",

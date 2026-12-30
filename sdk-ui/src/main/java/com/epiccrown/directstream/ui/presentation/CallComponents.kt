@@ -12,11 +12,14 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -31,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -39,6 +43,8 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.epiccrown.directstream.api.CallSnapshot
 import com.epiccrown.directstream.api.DeviceCode
@@ -57,17 +63,35 @@ internal fun RequestCard(title: String, request: PairingRequest) {
     val inspection = androidx.compose.ui.platform.LocalInspectionMode.current
     LaunchedEffect(request.expiresAt, inspection) {
         if (!inspection)
-            while (true) {
+            while (remaining > 0) {
                 remaining =
                     ((request.expiresAt - System.currentTimeMillis()) / 1000).coerceAtLeast(0)
                 delay(1000)
             }
     }
-    ElevatedCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(title, style = MaterialTheme.typography.titleLarge)
-            Text(request.verificationValue, style = MaterialTheme.typography.displaySmall)
-            Text(stringResource(R.string.ds_ui_request_countdown, remaining / 60, remaining % 60))
+    val colors = MaterialTheme.colorScheme
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = colors.surfaceContainerHigh),
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall, textAlign = TextAlign.Center)
+            Text(
+                request.verificationValue,
+                style = MaterialTheme.typography.displaySmall,
+                fontFamily = FontFamily.Monospace,
+                color = colors.primary,
+                textAlign = TextAlign.Center,
+            )
+            Text(
+                stringResource(R.string.ds_ui_request_countdown, remaining / 60, remaining % 60),
+                style = MaterialTheme.typography.labelLarge,
+                color = colors.onSurfaceVariant,
+            )
         }
     }
 }
@@ -109,6 +133,9 @@ fun Page(
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
                     .imePadding()
+                    .wrapContentWidth()
+                    .widthIn(max = 680.dp)
+                    .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 20.dp, vertical = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -154,7 +181,7 @@ fun CameraGlyph(modifier: Modifier) {
 @ComponentPreviews
 @Composable
 internal fun RequestCardPreview() = PreviewComponent {
-    RequestCard("Compare the verification value", CallPreviewData.request)
+    RequestCard(stringResource(R.string.ds_ui_compare_with_the_caller), CallPreviewData.request)
 }
 
 @ComponentPreviews
@@ -181,7 +208,9 @@ internal fun PeerLabel(
     Column(horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally) {
         Text(
             name ?: code?.let(DeviceCode::format) ?: stringResource(R.string.ds_ui_unknown_device),
-            style = MaterialTheme.typography.titleMedium,
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 1,
+            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
             color = color,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         )

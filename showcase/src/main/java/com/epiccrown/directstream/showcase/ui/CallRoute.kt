@@ -21,6 +21,8 @@ sealed interface CallRoute : NavKey {
 
     @Serializable data object Settings : CallRoute
 
+    @Serializable data object CallAlerts : CallRoute
+
     @Serializable data object IntegrationGuide : CallRoute
 
     // Saved navigation from older showcases can deserialize and return Home; no editor remains.

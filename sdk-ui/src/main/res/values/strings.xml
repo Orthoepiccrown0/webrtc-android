@@ -4,32 +4,32 @@
     <string name="ds_ui_calling">"Calling…"</string>
     <string
         name="ds_ui_waiting_for_the_other_device_to_accept"
-    >"Waiting for the other device to accept"</string>
-    <string name="ds_ui_cancel_request">"Cancel request"</string>
+    >"Verification code"</string>
+    <string name="ds_ui_cancel_request">"Cancel call"</string>
     <string name="ds_ui_incoming_video_call">"Incoming video call"</string>
-    <string name="ds_ui_compare_with_the_caller">"Compare with the caller"</string>
+    <string name="ds_ui_compare_with_the_caller">"Verification code"</string>
     <string name="ds_ui_unknown_device">"Unknown device"</string>
     <string name="ds_ui_wants_to_video_call_you">"Wants to video call you"</string>
     <string name="ds_ui_decline">"Decline"</string>
-    <string name="ds_ui_accept">"Accept"</string>
+    <string name="ds_ui_accept">"Answer"</string>
     <string name="ds_ui_back">"Back"</string>
     <string name="ds_ui_video_calls">"Video calls"</string>
-    <string name="ds_ui_other_video_paused">"Other video paused"</string>
-    <string name="ds_ui_waiting_for_the_other_camera">"Waiting for the other camera…"</string>
+    <string name="ds_ui_other_video_paused">"Their video is paused"</string>
+    <string name="ds_ui_waiting_for_the_other_camera">"Waiting for video…"</string>
     <string name="ds_ui_video_paused">"Video paused"</string>
     <string name="ds_ui_starting_camera">"Starting camera…"</string>
     <string name="ds_ui_you">"You"</string>
     <string name="ds_ui_connected">"Connected"</string>
     <string name="ds_ui_reconnecting">"Reconnecting…"</string>
     <string name="ds_ui_waiting_for_fresh_stats">"Waiting for fresh stats"</string>
-    <string name="ds_ui_hide_debug">"Hide debug"</string>
-    <string name="ds_ui_more_debug">"More debug"</string>
+    <string name="ds_ui_hide_debug">"Hide call details"</string>
+    <string name="ds_ui_more_debug">"Show call details"</string>
     <string
         name="ds_ui_audio_interrupted_by_another_app"
     >"Audio interrupted by another app"</string>
     <string
         name="ds_ui_microphone_unavailable_receiving_audio_only"
-    >"Microphone unavailable · receiving audio only"</string>
+    >"Mic unavailable · You can still listen"</string>
     <string name="ds_ui_mic_off">"Mic off"</string>
     <string name="ds_ui_unmute">"Unmute"</string>
     <string name="ds_ui_mute">"Mute"</string>
@@ -59,10 +59,10 @@
     <string name="ds_ui_video_pause_metrics">"Video local %1$s · remote %2$s"</string>
     <string
         name="ds_ui_compare_this_verification_value_camera_and_audio_start"
-    >"Compare this verification value. Camera and audio start only after acceptance."</string>
+    >"Compare this code with the person you called. Your camera and microphone stay off until they answer."</string>
     <string
         name="ds_ui_only_accept_if_you_expected_this_call_a"
-    >"Only accept if you expected this call. A display name does not verify identity."</string>
+    >"Only answer if you expect this call and the codes match. A name alone cannot verify the caller."</string>
     <string
         name="ds_ui_camera_and_microphone_start_after_you_accept_unlocking"
     >"Camera and microphone start after you accept. Unlocking may be required."</string>
@@ -99,7 +99,7 @@
     <string name="ds_ui_wants_to_audio_call_you">Wants to audio call you</string>
     <string
         name="ds_ui_compare_audio_value"
-    >Compare this verification value. Audio starts only after acceptance.</string>
+    >Compare this code with the person you called. Your microphone stays off until they answer.</string>
     <string name="ds_ui_dismiss">Dismiss</string>
     <string
         name="ds_ui_unsupported_call_mode"

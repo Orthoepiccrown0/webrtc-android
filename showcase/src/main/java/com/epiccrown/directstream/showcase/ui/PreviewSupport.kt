@@ -8,7 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.epiccrown.directstream.ui.presentation.theme.DirectStreamTheme
+import com.epiccrown.directstream.showcase.ui.theme.DirectStreamShowcaseTheme
 
 @Preview(
     name = "Light",
@@ -40,7 +40,8 @@ internal annotation class ScreenPreviews
 )
 internal annotation class ComponentPreviews
 
-@Composable fun PreviewTheme(content: @Composable () -> Unit) = DirectStreamTheme(content = content)
+@Composable
+fun PreviewTheme(content: @Composable () -> Unit) = DirectStreamShowcaseTheme(content = content)
 
 @Composable
 fun PreviewComponent(content: @Composable () -> Unit) = PreviewTheme {

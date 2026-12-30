@@ -145,7 +145,7 @@ jobs:
             exit 0
           fi
           python3 scripts/update_sdk_version.py "$SDK_VERSION"
-          git add -- gradle.properties README.md docs/README.md docs/PUBLICATION.md
+          git add -- gradle.properties showcase/gradle/libs.versions.toml README.md docs/README.md docs/PUBLICATION.md
           if git diff --cached --quiet; then
             echo "No version update needed."
             exit 0

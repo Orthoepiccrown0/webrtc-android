@@ -7,6 +7,7 @@ import android.os.SystemClock
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -34,6 +36,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -72,8 +76,10 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role as SemanticRole
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -168,13 +174,7 @@ fun CallContent(
         }
     Box(Modifier.fillMaxSize().background(Color.Black).testTag("call-screen")) {
         if (state.mode == com.epiccrown.directstream.api.CallMode.Audio)
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(
-                    stringResource(R.string.ds_ui_audio_call),
-                    color = Color.White,
-                    style = MaterialTheme.typography.headlineMedium,
-                )
-            }
+            CallBackdrop(stringResource(R.string.ds_ui_audio_call), audio = true)
         else
             RemoteVideo(
                 state.media.remoteVideoPaused,
@@ -231,7 +231,7 @@ fun CallContent(
                     )
                     .padding(horizontal = 20.dp, vertical = 8.dp),
             ) {
-                val previewHeight = minOf(120.dp, maxHeight * .65f)
+                val previewHeight = minOf(156.dp, maxWidth * .4f, maxHeight * .65f)
                 val previewWidth = previewHeight * .75f
                 val panelHeight = minOf(320.dp, maxHeight)
                 if (state.mode == com.epiccrown.directstream.api.CallMode.Video)
@@ -285,14 +285,14 @@ internal fun RemoteVideo(
     Box(modifier) {
         video(VideoFeed.REMOTE, Modifier.fillMaxSize().testTag("remote-video"), false)
         if (paused || !available)
-            Box(Modifier.fillMaxSize().background(Color.Black)) {
-                Text(
-                    if (paused) stringResource(R.string.ds_ui_other_video_paused)
-                    else stringResource(R.string.ds_ui_waiting_for_the_other_camera),
-                    color = Color.White,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
+            CallBackdrop(
+                label =
+                    stringResource(
+                        if (paused) R.string.ds_ui_other_video_paused
+                        else R.string.ds_ui_waiting_for_the_other_camera,
+                    ),
+                audio = false,
+            )
     }
 }
 
@@ -306,8 +306,9 @@ internal fun LocalVideoPreview(
 ) {
     BoxWithConstraints(
         modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.DarkGray)
+            .border(1.dp, Color.White.copy(alpha = .45f), RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(Color(0xFF2C2C2C))
             .testTag("local-preview"),
     ) {
         val fontScale = androidx.compose.ui.platform.LocalDensity.current.fontScale
@@ -316,7 +317,7 @@ internal fun LocalVideoPreview(
         if (paused || !available)
             Box(
                 Modifier.fillMaxSize()
-                    .background(Color.DarkGray)
+                    .background(Color(0xFF2C2C2C))
                     .padding(bottom = (16 * fontScale + 12).dp),
                 contentAlignment = Alignment.Center,
             ) {
@@ -363,17 +364,21 @@ internal fun CallTopBar(
         expandedHeight =
             maxOf(
                 64.dp,
-                (96 * androidx.compose.ui.platform.LocalDensity.current.fontScale + 16).dp,
+                (82 * androidx.compose.ui.platform.LocalDensity.current.fontScale + 18).dp,
             ),
         modifier =
             Modifier.testTag("call-top-bar")
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = .7f), Color.Transparent),
+                        listOf(
+                            Color.Black.copy(alpha = .85f),
+                            Color.Black.copy(alpha = .35f),
+                            Color.Transparent,
+                        ),
                     ),
                 ),
         colors =
-            TopAppBarDefaults.centerAlignedTopAppBarColors(
+            TopAppBarDefaults.topAppBarColors(
                 containerColor = Color.Transparent,
                 navigationIconContentColor = Color.White,
                 actionIconContentColor = Color.White,
@@ -430,27 +435,47 @@ internal fun CallDiagnostics(
         onClick = onToggle,
         modifier =
             modifier.heightIn(min = 48.dp).testTag("call-debug").semantics {
-                stateDescription = action
+                onClick(label = action, action = null)
             },
         colors =
             AssistChipDefaults.assistChipColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = .95f),
-                labelColor = MaterialTheme.colorScheme.onSurface,
+                containerColor = Color(0xDE181818),
+                labelColor = Color.White,
             ),
+        shape = CircleShape,
+        border = null,
+        trailingIcon = {
+            Icon(
+                if (expanded) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                null,
+                tint = Color.White,
+            )
+        },
+        leadingIcon = {
+            val connected = state.session is StreamSessionState.Connected
+            Box(
+                Modifier.size(8.dp)
+                    .background(
+                        if (connected) Color.White else Color(0xFFABABAB),
+                        CircleShape,
+                    ),
+            )
+        },
         label = {
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier.padding(vertical = 4.dp),
             ) {
-                Text(status, style = MaterialTheme.typography.labelMedium)
-                Text(
-                    stringResource(
-                        R.string.ds_ui_call_duration,
-                        state.stats.elapsedMs / 60_000,
-                        state.stats.elapsedMs / 1000 % 60,
-                    ),
-                    style = MaterialTheme.typography.labelSmall,
-                )
+                Text(status, style = MaterialTheme.typography.labelLarge)
+                if (state.stats.elapsedMs > 0)
+                    Text(
+                        stringResource(
+                            R.string.ds_ui_call_duration,
+                            state.stats.elapsedMs / 60_000,
+                            state.stats.elapsedMs / 1000 % 60,
+                        ),
+                        style = MaterialTheme.typography.labelSmall,
+                    )
             }
         },
     )
@@ -483,62 +508,95 @@ internal fun CallControls(
                 )
             }
         Row(
-            horizontalArrangement = Arrangement.spacedBy(24.dp),
+            modifier =
+                Modifier.widthIn(max = 376.dp)
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(36.dp))
+                    .background(Color(0xF21E1E1E))
+                    .padding(horizontal = 4.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            FilledTonalIconToggleButton(
-                checked = state.media.muted,
-                onCheckedChange = onMute,
-                enabled = state.media.microphoneAvailable && !state.busy,
-                shape = CircleShape,
-                modifier = Modifier.size(56.dp),
-            ) {
-                Icon(
-                    painterResource(
-                        if (state.media.muted || !state.media.microphoneAvailable)
-                            R.drawable.ds_ic_mic_off
-                        else R.drawable.ds_ic_mic,
-                    ),
-                    stringResource(
-                        if (!state.media.microphoneAvailable) R.string.ds_ui_mic_off
-                        else if (state.media.muted) R.string.ds_ui_unmute else R.string.ds_ui_mute,
-                    ),
+            val micLabel =
+                stringResource(
+                    if (!state.media.microphoneAvailable) R.string.ds_ui_mic_off
+                    else if (state.media.muted) R.string.ds_ui_unmute else R.string.ds_ui_mute,
                 )
+            ControlLabel(micLabel, Modifier.weight(1f)) {
+                FilledTonalIconToggleButton(
+                    checked = state.media.muted,
+                    onCheckedChange = onMute,
+                    enabled = state.media.microphoneAvailable && !state.busy,
+                    shape = CircleShape,
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Icon(
+                        painterResource(
+                            if (state.media.muted || !state.media.microphoneAvailable)
+                                R.drawable.ds_ic_mic_off
+                            else R.drawable.ds_ic_mic,
+                        ),
+                        micLabel,
+                    )
+                }
             }
-            FilledIconButton(
-                onClick = onEnd,
-                enabled = !state.busy,
-                shape = CircleShape,
-                modifier = Modifier.size(72.dp),
-                colors =
-                    IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.error,
-                        contentColor = MaterialTheme.colorScheme.onError,
-                    ),
-            ) {
-                Icon(
-                    painterResource(R.drawable.ds_ic_call_end),
-                    stringResource(R.string.ds_ui_end_call),
-                    Modifier.size(32.dp),
-                )
+            ControlLabel(stringResource(R.string.ds_ui_end_call), Modifier.weight(1f)) {
+                FilledIconButton(
+                    onClick = onEnd,
+                    enabled = !state.busy,
+                    shape = CircleShape,
+                    modifier = Modifier.width(80.dp).height(56.dp),
+                    colors =
+                        IconButtonDefaults.filledIconButtonColors(
+                            containerColor = Color(0xFFC52D3C),
+                            contentColor = Color.White,
+                        ),
+                ) {
+                    Icon(
+                        painterResource(R.drawable.ds_ic_call_end),
+                        stringResource(R.string.ds_ui_end_call),
+                        Modifier.size(32.dp),
+                    )
+                }
             }
-            FilledTonalIconButton(
-                onClick = onShowOutputs,
-                shape = CircleShape,
-                modifier = Modifier.size(56.dp),
-            ) {
-                Icon(
-                    painterResource(
-                        if (state.media.output?.bluetooth == true) R.drawable.ds_ic_headset
-                        else R.drawable.ds_ic_volume_up,
-                    ),
-                    stringResource(
-                        R.string.ds_ui_current_audio_output,
-                        state.media.output?.label ?: stringResource(R.string.ds_ui_output_pending),
-                    ),
-                )
+            ControlLabel(stringResource(R.string.ds_ui_audio_output), Modifier.weight(1f)) {
+                FilledTonalIconButton(
+                    onClick = onShowOutputs,
+                    shape = CircleShape,
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    Icon(
+                        painterResource(
+                            if (state.media.output?.bluetooth == true) R.drawable.ds_ic_headset
+                            else R.drawable.ds_ic_volume_up,
+                        ),
+                        stringResource(
+                            R.string.ds_ui_current_audio_output,
+                            state.media.output?.label
+                                ?: stringResource(R.string.ds_ui_output_pending),
+                        ),
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun ControlLabel(label: String, modifier: Modifier, button: @Composable () -> Unit) {
+    Column(
+        modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        button()
+        Text(
+            label,
+            modifier = Modifier.clearAndSetSemantics {},
+            style = MaterialTheme.typography.labelMedium,
+            textAlign = TextAlign.Center,
+            color = Color.White,
+        )
     }
 }
 
@@ -613,7 +671,7 @@ internal fun VideoSurface(
 @Composable
 internal fun PreviewVideo(feed: VideoFeed, modifier: Modifier = Modifier, mirror: Boolean = false) {
     Box(
-        modifier.background(if (feed == VideoFeed.LOCAL) Color(0xFF345E58) else Color(0xFF203D39)),
+        modifier.background(if (feed == VideoFeed.LOCAL) Color(0xFF545454) else Color(0xFF2E2E2E)),
         contentAlignment = Alignment.Center,
     ) {
         Column(

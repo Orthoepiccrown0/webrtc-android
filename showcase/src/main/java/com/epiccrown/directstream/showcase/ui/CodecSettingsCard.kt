@@ -23,7 +23,7 @@ internal fun CodecSettingsCard(
     state: CallCodecState,
     onChange: (CallCodecPreferences) -> Unit = {},
 ) {
-    SettingsGroup(stringResource(R.string.ds_ui_media_codecs)) {
+    ShowcaseGroup(stringResource(R.string.ds_ui_media_codecs)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
                 stringResource(R.string.ds_ui_codecs_next_call),

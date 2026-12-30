@@ -79,6 +79,13 @@ internal fun ScreenExampleScreen(screen: ShowcaseScreen, onBack: () -> Unit) {
                 ShowcaseScreen.RECONNECTING,
                 ShowcaseScreen.PAUSED,
                 ShowcaseScreen.MICROPHONE_DENIED -> GalleryCall(screen, onBack)
+                ShowcaseScreen.CALL_ALERTS ->
+                    CallAlertsScreen(
+                        permissions = SamplePermissions(),
+                        canRequest = true,
+                        onManage = onBack,
+                        onBack = onBack,
+                    )
                 ShowcaseScreen.SETTINGS ->
                     SettingsScreen(
                         true,

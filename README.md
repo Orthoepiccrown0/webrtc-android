@@ -176,11 +176,11 @@ The showcase consumes `io.github.orthoepiccrown0:directstream:1.2.0` from Maven 
 
 ### Prerequisites and configuration
 
-Use Android Studio with the SDK/NDK versions pinned in [the version catalog](gradle/libs.versions.toml), its compatible bundled JDK, and the checked-in Gradle wrapper. Worker/Firebase tooling uses Node.js 24 LTS and `npm ci` with the committed lockfiles. Firebase emulator tests also require Java.
+The [showcase](showcase/README.md) is a standalone Android project with its own Gradle wrapper and [version catalog](showcase/gradle/libs.versions.toml). You can copy the directory out of the repository and build it independently.
 
-1. Open this repository and select the **showcase** run configuration.
-2. Keep your existing `showcase/google-services.json`. It must contain an Android client for `com.epiccrown.webrtctest`. A clean checkout needs a download from your Firebase project's Android app settings.
-3. Create root `stream.properties` from [stream.properties.example](stream.properties.example). Supply the deployed HTTPS Worker URL and the database URL if it is missing from the Firebase JSON:
+1. Open `showcase/` in Android Studio. The paths below are relative to the SDK repository.
+2. Place the Firebase Android configuration for `com.epiccrown.webrtctest` in `showcase/google-services.json`. You can also supply all five Firebase fields in the properties file.
+3. Copy [the showcase example](showcase/webrtc-configuration.properties.example) to `showcase/webrtc-configuration.properties`. Set the deployed HTTPS Worker URL and supply the database URL if it is missing from the Firebase JSON.
 
 ```properties
 WORKER_URL=https://your-worker.your-subdomain.workers.dev
@@ -188,17 +188,20 @@ DATABASE_URL=https://your-project-default-rtdb.your-region.firebasedatabase.app
 FORCE_RELAY=false
 ```
 
-The showcase derives `PROJECT_ID`, `APPLICATION_ID`, `API_KEY`, `DATABASE_URL` and `SENDER_ID` from the matching Firebase JSON client. Nonblank `stream.properties` values override those defaults. `APPLICATION_ID` here means the Firebase app ID (`1:…:android:…`), not the Android package. The showcase generates its Firebase resources itself; do not add a second Google Services plugin just for this sample.
+For each setting, Gradle uses the first nonblank value from the environment, the showcase properties file, then the matching Firebase JSON client. If migrating from the previous layout, move root `stream.properties` to `showcase/webrtc-configuration.properties` and place `google-services.json` in `showcase/`.
+
+The Firebase fields are `PROJECT_ID`, `APPLICATION_ID`, `API_KEY`, `DATABASE_URL` and `SENDER_ID`. The Firebase app ID (`1:…:android:…`) becomes `BuildConfig.FIREBASE_APP_ID`. Android keeps the package name in `BuildConfig.APPLICATION_ID`. Gradle generates Firebase resources from the same settings. Rebuild and reinstall the showcase after changes. Keep server secrets out of both files.
 
 For an already configured demo, retain its Worker URL, D1 binding, Firebase JSON and signing files from your local configuration. Do not provision replacement services merely to run the showcase. Cloud deployment is a separate explicit operation; Android builds do not deploy anything.
 
 Local configuration and signing material are Git-ignored. Missing configuration can still be inspected through the showcase setup screens, but calls cannot initialize successfully.
 
 ```sh
-./gradlew :showcase:assembleDebug :showcase:installDebug
+cd showcase
+./gradlew assembleDebug installDebug
 ```
 
-For SDK development, opt in to local project modules with `-PshowcaseUseLocalSdk=true`. Ordinary showcase builds use Maven Central; this switch does not publish anything.
+For SDK source development, run `./gradlew :showcase:assembleDebug -PshowcaseUseLocalSdk=true` from the SDK repository root. Standalone showcase builds use Maven Central.
 
 `installDebug` requires an available Android device/emulator. Use two installations to test a real call. The debug and release variants share an application ID, so installing one over the other requires a compatible signing identity.
 
