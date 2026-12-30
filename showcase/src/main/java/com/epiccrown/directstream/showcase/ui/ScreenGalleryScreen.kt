@@ -1,17 +1,19 @@
 package com.epiccrown.directstream.showcase.ui
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Card
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import com.epiccrown.directstream.showcase.R
 import com.epiccrown.directstream.ui.presentation.Page
 import kotlinx.serialization.Serializable
@@ -33,6 +35,7 @@ enum class ShowcaseScreen(@get:StringRes val title: Int, @get:StringRes val desc
         R.string.ds_ui_gallery_microphone,
         R.string.ds_ui_gallery_microphone_description,
     ),
+    CALL_ALERTS(R.string.ds_ui_call_notifications, R.string.ds_ui_alerts_gallery),
     SETTINGS(R.string.ds_ui_settings, R.string.ds_ui_gallery_settings_description),
     MISSING_SETUP(R.string.ds_ui_gallery_missing_setup, R.string.ds_ui_gallery_missing_description),
     INTEGRATION(R.string.ds_ui_integration_guide, R.string.ds_ui_gallery_integration_description),
@@ -48,26 +51,55 @@ internal fun ScreenGalleryScreen(onSelect: (ShowcaseScreen) -> Unit, onBack: () 
             stringResource(R.string.ds_ui_gallery_explanation),
             style = MaterialTheme.typography.bodyLarge,
         )
-        ShowcaseScreen.entries
-            .filterNot { it == ShowcaseScreen.RETIRED_ALIAS }
-            .forEach { screen ->
-                Card(
-                    onClick = { onSelect(screen) },
-                    modifier = Modifier.fillMaxWidth().testTag("gallery-${screen.name}"),
-                ) {
-                    Column(Modifier.padding(20.dp)) {
-                        Text(
-                            stringResource(screen.title),
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            stringResource(screen.description),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
+        PreviewGroup(
+            R.string.ds_ui_preview_calls,
+            listOf(
+                ShowcaseScreen.CALL_ENTRY,
+                ShowcaseScreen.WAITING,
+                ShowcaseScreen.INCOMING,
+                ShowcaseScreen.IN_CALL,
+                ShowcaseScreen.RECONNECTING,
+                ShowcaseScreen.PAUSED,
+                ShowcaseScreen.MICROPHONE_DENIED,
+            ),
+            onSelect,
+        )
+        PreviewGroup(
+            R.string.ds_ui_preview_showcase,
+            listOf(
+                ShowcaseScreen.HOME,
+                ShowcaseScreen.CALL_ALERTS,
+                ShowcaseScreen.SETTINGS,
+                ShowcaseScreen.MISSING_SETUP,
+                ShowcaseScreen.INTEGRATION,
+            ),
+            onSelect,
+        )
+    }
+}
+
+@Composable
+private fun PreviewGroup(
+    @StringRes title: Int,
+    screens: List<ShowcaseScreen>,
+    onSelect: (ShowcaseScreen) -> Unit,
+) {
+    ShowcaseGroup(stringResource(title)) {
+        screens.forEachIndexed { index, screen ->
+            if (index > 0) HorizontalDivider()
+            ListItem(
+                modifier =
+                    Modifier.fillMaxWidth().testTag("gallery-${screen.name}").clickable {
+                        onSelect(screen)
+                    },
+                supportingContent = { Text(stringResource(screen.description)) },
+                trailingContent = {
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                },
+            ) {
+                Text(stringResource(screen.title))
             }
+        }
     }
 }
 

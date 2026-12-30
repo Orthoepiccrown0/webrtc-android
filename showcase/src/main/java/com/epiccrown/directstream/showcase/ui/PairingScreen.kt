@@ -10,10 +10,12 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -150,20 +152,28 @@ fun PairingScreen(
             commit(true)
         else micPermission.launch(Manifest.permission.RECORD_AUDIO)
     }
+    fun missingCallPermissions() =
+        StreamPermissions.required(Build.VERSION.SDK_INT, Role.SENDER, pendingMode).filter {
+            context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
+        }
+
     val requiredPermissions =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            if (
-                StreamPermissions.required(Build.VERSION.SDK_INT, Role.SENDER, pendingMode).all {
-                    context.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-                }
-            )
-                requestMic()
+            val missing = missingCallPermissions()
+            if (missing.isEmpty()) requestMic()
             else {
                 pendingAction = null
                 pendingCode = null
                 pendingRequestId = null
                 permissionMessage =
-                    resources.getString(R.string.ds_ui_camera_access_is_required_on_android_17_also)
+                    resources.getString(
+                        when {
+                            missing.size > 1 -> R.string.ds_ui_camera_and_network_required
+                            StreamPermissions.LOCAL_NETWORK in missing ->
+                                R.string.ds_ui_local_network_required
+                            else -> R.string.ds_ui_camera_required
+                        },
+                    )
             }
         }
     fun start(accept: Boolean) {
@@ -204,23 +214,11 @@ fun PairingScreen(
         inputError = null
         focus.clearFocus()
         keyboard?.hide()
-        val missing =
-            StreamPermissions.required(Build.VERSION.SDK_INT, Role.SENDER, pendingMode).filter {
-                context.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED
-            }
+        val missing = missingCallPermissions()
         if (missing.isEmpty()) requestMic() else requiredPermissions.launch(missing.toTypedArray())
     }
     var permissionRevision by remember { mutableIntStateOf(0) }
     val alertPermissions = rememberSamplePermissions(permissionRevision)
-    val notifications =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed ->
-            permissionRevision++
-            if (!allowed)
-                permissionMessage =
-                    resources.getString(
-                        R.string.ds_ui_notifications_are_disabled_open_the_app_to_check,
-                    )
-        }
     LaunchedEffect(Unit) { viewModel.dispatch(PairingIntent.Initialize) }
     LaunchedEffect(initialCode) { if (initialCode != null && !active) acceptInput(initialCode) }
     LaunchedEffect(state.ready, notificationRequestId, notificationEvent) {
@@ -280,10 +278,14 @@ fun PairingScreen(
         NavDisplay(
             backStack = backStack,
             onBack = ::back,
-            entryDecorators = listOf(rememberSaveableStateHolderNavEntryDecorator()),
+            modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerHighest),
+            entryDecorators =
+                listOf(rememberSaveableStateHolderNavEntryDecorator(), screenMotionDecorator),
+            transitionSpec = { screenTransition(back = false) },
+            popTransitionSpec = { screenTransition(back = true) },
             entryProvider =
                 entryProvider {
-                    entry<CallRoute.InCall> {
+                    entry<CallRoute.InCall>(metadata = liveCallMotion) {
                         if (active)
                             CallScreen(
                                 state.toCallSnapshot(),
@@ -305,7 +307,10 @@ fun PairingScreen(
                             notificationsAllowed = alertPermissions.notifications,
                             highPriorityIncomingChannel =
                                 alertPermissions.highPriorityIncomingChannel,
-                            fullScreenAllowed = alertPermissions.fullScreen,
+                            fullScreenAllowed =
+                                !alertPermissions.fullScreenSupported ||
+                                    alertPermissions.fullScreen,
+                            onCallAlerts = { open(CallRoute.CallAlerts) },
                             onCall = {
                                 input = ""
                                 inputError = null
@@ -417,9 +422,16 @@ fun PairingScreen(
                             onBack = ::back,
                         )
                     }
+                    entry<CallRoute.CallAlerts> {
+                        CallAlertsRoute(
+                            permissions = alertPermissions,
+                            onPermissionResult = { permissionRevision++ },
+                            onBack = ::back,
+                        )
+                    }
                     entry<CallRoute.Settings> {
                         SettingsRoute(
-                            permissionRevision = permissionRevision,
+                            permissions = alertPermissions,
                             codecState = state.codecs,
                             onCodecPreferences = {
                                 viewModel.dispatch(PairingIntent.CodecPreferences(it))
@@ -427,26 +439,7 @@ fun PairingScreen(
                             hasRecents = state.recents.isNotEmpty(),
                             setup = setup,
                             sampleVersion = sampleVersion,
-                            onEnableNotifications = {
-                                if (
-                                    Build.VERSION.SDK_INT >= 33 &&
-                                        context.checkSelfPermission(
-                                            Manifest.permission.POST_NOTIFICATIONS,
-                                        ) != PackageManager.PERMISSION_GRANTED
-                                )
-                                    notifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-                                else
-                                    context.startActivity(
-                                        Intent(
-                                                android.provider.Settings
-                                                    .ACTION_APP_NOTIFICATION_SETTINGS,
-                                            )
-                                            .putExtra(
-                                                android.provider.Settings.EXTRA_APP_PACKAGE,
-                                                context.packageName,
-                                            ),
-                                    )
-                            },
+                            onCallAlerts = { open(CallRoute.CallAlerts) },
                             onClearRecents = { viewModel.dispatch(PairingIntent.ClearRecents) },
                             onIntegration = { open(CallRoute.IntegrationGuide) },
                             onBack = ::back,

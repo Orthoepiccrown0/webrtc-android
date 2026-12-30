@@ -1,10 +1,13 @@
 package com.epiccrown.directstream.showcase.ui
 
+import androidx.annotation.StringRes
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -16,22 +19,38 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Phone
+import androidx.compose.material.icons.outlined.PlayArrow
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ElevatedCard
-import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
@@ -43,15 +62,23 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.epiccrown.directstream.api.CallDirection
@@ -59,8 +86,8 @@ import com.epiccrown.directstream.api.CallOutcome
 import com.epiccrown.directstream.api.Device
 import com.epiccrown.directstream.api.DeviceCode
 import com.epiccrown.directstream.api.StreamSessionState
+import com.epiccrown.directstream.showcase.BuildConfig
 import com.epiccrown.directstream.showcase.R
-import com.epiccrown.directstream.ui.presentation.CameraGlyph
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
@@ -80,49 +107,74 @@ internal fun HomeScreen(
     onShare: (String) -> Unit = {},
     onRefresh: () -> Unit = {},
     onSettings: () -> Unit = {},
+    onCallAlerts: () -> Unit = onSettings,
     onGallery: () -> Unit = {},
     onReturn: () -> Unit = {},
     onEnd: () -> Unit = {},
     onRetry: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    val active =
-        state.session is StreamSessionState.Connected ||
-            state.session is StreamSessionState.Negotiating ||
-            state.session is StreamSessionState.Reconnecting
+    val canCall = state.ready && state.online && !state.busy && !state.hasActiveCall
     Scaffold(
-        modifier = Modifier.fillMaxSize(),
         containerColor = colors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { innerPadding ->
-        Column(
-            Modifier.fillMaxSize()
-                .padding(innerPadding)
-                .consumeWindowInsets(innerPadding)
-                .verticalScroll(rememberScrollState())
-                .padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+        LazyColumn(
+            modifier =
+                Modifier.fillMaxSize()
+                    .padding(innerPadding)
+                    .consumeWindowInsets(innerPadding)
+                    .wrapContentWidth()
+                    .widthIn(max = 640.dp)
+                    .fillMaxWidth(),
+            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         ) {
-            BrandHeader()
-            OutlinedButton(
-                onClick = onGallery,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-            ) {
-                Text(stringResource(R.string.ds_ui_screen_gallery))
-            }
-            ReadinessCard(state, notificationsAllowed)
-            if (!notificationsAllowed || !highPriorityIncomingChannel || !fullScreenAllowed) {
-                OutlinedCard(Modifier.fillMaxWidth()) {
-                    Column(
-                        Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Text(
-                            stringResource(R.string.ds_ui_incoming_alert_setup),
-                            style = MaterialTheme.typography.titleMedium,
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                    BrandHeader(state, onSettings, onGallery, notificationsAllowed)
+                    if (state.hasActiveCall) OngoingCallCard(onReturn, onEnd)
+                    if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+                    state.error?.let { Text(it, color = colors.error) }
+                    state.outcome?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
+                    message?.let { Text(it, color = colors.error) }
+                    state.device?.let {
+                        DeviceCodeCard(
+                            it,
+                            state.busy,
+                            onCopy,
+                            onShare,
+                            onRefresh,
+                            canRegenerate = state.ready && state.online,
                         )
-                        Text(
-                            stringResource(
+                    }
+                    if (!state.hasActiveCall) {
+                        Button(
+                            onClick = if (state.ready) onCall else onRetry,
+                            enabled = if (state.ready) canCall else !state.busy,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
+                        ) {
+                            Icon(
+                                if (state.ready) Icons.Default.Phone else Icons.Default.Refresh,
+                                null,
+                            )
+                            Spacer(Modifier.width(10.dp))
+                            Text(
+                                stringResource(
+                                    if (state.ready) R.string.ds_ui_call_a_device
+                                    else R.string.ds_ui_retry_setup,
+                                ),
+                                style = MaterialTheme.typography.titleMedium,
+                            )
+                        }
+                    }
+                    if (
+                        !notificationsAllowed || !highPriorityIncomingChannel || !fullScreenAllowed
+                    ) {
+                        AlertSettingsCard(
+                            title =
+                                if (!notificationsAllowed) R.string.ds_ui_alerts_off
+                                else R.string.ds_ui_incoming_alert_setup,
+                            explanation =
                                 when {
                                     !notificationsAllowed ->
                                         R.string.ds_ui_enable_notifications_for_background_alerts
@@ -130,121 +182,124 @@ internal fun HomeScreen(
                                         R.string.ds_ui_incoming_channel_silent
                                     else -> R.string.ds_ui_enable_full_screen_for_wake
                                 },
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
+                            onSettings =
+                                if (!notificationsAllowed || !highPriorityIncomingChannel)
+                                    onCallAlerts
+                                else onSettings,
                         )
-                        TextButton(
-                            onClick = onSettings,
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                            Text(stringResource(R.string.ds_ui_configure_call_alerts))
-                        }
                     }
                 }
             }
-            state.error?.let { Text(it, color = colors.error) }
-            state.outcome?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
-            message?.let { Text(it, color = colors.error) }
-            if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (!state.ready)
-                Button(onClick = onRetry, enabled = !state.busy) {
-                    Text(stringResource(R.string.ds_ui_retry_setup))
-                }
-            if (active) OngoingCallCard(onReturn, onEnd)
-            state.device?.let {
-                DeviceCodeCard(
-                    it,
-                    state.busy,
-                    onCopy,
-                    onShare,
-                    onRefresh,
-                    canRegenerate = state.ready && state.online,
+            item {
+                Text(
+                    stringResource(R.string.ds_ui_recent_calls),
+                    modifier = Modifier.padding(top = 24.dp, bottom = 8.dp).semantics { heading() },
+                    style = MaterialTheme.typography.titleLarge,
                 )
             }
-            Button(
-                onClick = onCall,
-                enabled = state.ready && state.online && !state.busy && !active,
-                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp),
-            ) {
-                Text(stringResource(R.string.ds_ui_call_a_device))
-            }
-            RecentCallsCard(
-                state.recents,
-                canCall = state.ready && !active && !state.busy && state.online,
-                onRecentCall,
-                onUpdate,
-                onRemove,
-            )
-            TextButton(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(R.string.ds_ui_settings))
+            if (state.recents.isEmpty()) item { EmptyRecents() }
+            items(state.recents, key = { it.id }) { row ->
+                RecentDeviceRow(row, canCall, onRecentCall, onUpdate, onRemove)
             }
         }
     }
 }
 
+private val ShowcaseState.hasActiveCall: Boolean
+    get() =
+        session is StreamSessionState.Connected ||
+            session is StreamSessionState.Negotiating ||
+            session is StreamSessionState.Reconnecting
+
 @Composable
-internal fun BrandHeader() {
-    val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-        Surface(color = colors.primaryContainer, shape = MaterialTheme.shapes.large) {
-            CameraGlyph(Modifier.padding(12.dp).size(40.dp))
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+internal fun BrandHeader(
+    state: ShowcaseState,
+    onSettings: () -> Unit = {},
+    onGallery: () -> Unit = {},
+    notificationsAllowed: Boolean = true,
+) {
+    Column {
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Icon(painterResource(R.drawable.ds_brand), null, Modifier.size(42.dp))
             Text(
                 stringResource(R.string.ds_ui_direct_stream),
-                style = MaterialTheme.typography.displaySmall,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.headlineSmall,
+                letterSpacing = (-0.6).sp,
             )
-            Text(
-                stringResource(R.string.ds_ui_private_video_calls_by_device_code),
-                style = MaterialTheme.typography.bodyLarge,
-                color = colors.onSurfaceVariant,
-            )
+            FilledTonalIconButton(onClick = onSettings) {
+                Icon(Icons.Outlined.Settings, stringResource(R.string.ds_ui_settings))
+            }
+        }
+        FlowRow(
+            Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            itemVerticalAlignment = Alignment.CenterVertically,
+        ) {
+            ReadinessCard(state, notificationsAllowed)
+            TextButton(onClick = onGallery) {
+                Icon(Icons.Outlined.PlayArrow, null, Modifier.size(20.dp))
+                Spacer(Modifier.width(4.dp))
+                Text(stringResource(R.string.ds_ui_screen_gallery))
+            }
         }
     }
 }
 
 @Composable
 internal fun ReadinessCard(state: ShowcaseState, notificationsAllowed: Boolean = true) {
-    val colors = MaterialTheme.colorScheme
-    val active =
-        state.session is StreamSessionState.Connected ||
-            state.session is StreamSessionState.Negotiating ||
-            state.session is StreamSessionState.Reconnecting
-    Card(colors = CardDefaults.cardColors(containerColor = colors.primaryContainer)) {
-        Row(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
+    val status =
+        when {
+            state.session == StreamSessionState.Reconnecting -> R.string.ds_ui_reconnecting
+            state.hasActiveCall -> R.string.ds_ui_call_in_progress
+            !state.online -> R.string.ds_ui_network_unavailable
+            state.ready && !notificationsAllowed -> R.string.ds_ui_ready_in_app
+            state.ready -> R.string.ds_ui_ready_to_receive_requests
+            !state.busy && state.error != null -> R.string.ds_ui_setup_incomplete
+            else -> R.string.ds_ui_connecting
+        }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Icon(
+            if (state.online && state.ready) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
+            null,
+            Modifier.size(15.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            stringResource(status),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun AlertSettingsCard(
+    @StringRes title: Int,
+    @StringRes explanation: Int,
+    onSettings: () -> Unit,
+) {
+    OutlinedCard(onClick = onSettings, modifier = Modifier.fillMaxWidth()) {
+        ListItem(
+            leadingContent = { Icon(Icons.Outlined.Notifications, null) },
+            supportingContent = { Text(stringResource(explanation)) },
+            trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
         ) {
-            Text(
-                if (active) "↔" else if (!state.online) "!" else "●",
-                color = colors.onPrimaryContainer,
-                style = MaterialTheme.typography.titleLarge,
-            )
-            Column {
-                Text(
-                    when {
-                        active -> stringResource(R.string.ds_ui_call_in_progress)
-                        !state.online -> stringResource(R.string.ds_ui_network_unavailable)
-                        !state.ready -> stringResource(R.string.ds_ui_connecting)
-                        else -> stringResource(R.string.ds_ui_ready_to_receive_requests)
-                    },
-                    style = MaterialTheme.typography.titleMedium,
-                )
-                Text(
-                    if (!notificationsAllowed)
-                        stringResource(R.string.ds_ui_enable_notifications_for_background_alerts)
-                    else stringResource(R.string.ds_ui_every_call_requires_your_acceptance),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            }
+            Text(stringResource(title), style = MaterialTheme.typography.titleMedium)
         }
     }
 }
 
 @Composable
 internal fun OngoingCallCard(onReturn: () -> Unit = {}, onEnd: () -> Unit = {}) {
-    ElevatedCard(Modifier.fillMaxWidth()) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.ds_ui_your_call_continues_with_audio_video_pauses_away))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -265,93 +320,111 @@ internal fun DeviceCodeCard(
     canRegenerate: Boolean = true,
 ) {
     val colors = MaterialTheme.colorScheme
-    ElevatedCard(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = colors.surfaceContainerLow),
+    var showQr by rememberSaveable(device.code) { mutableStateOf(false) }
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.extraLarge,
+        color = colors.surface,
+        border = BorderStroke(1.dp, colors.outlineVariant),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            device.participantName?.let {
-                Text(
-                    stringResource(R.string.ds_ui_participant_name, it),
-                    style = MaterialTheme.typography.titleMedium,
-                )
-            }
-            Text(
-                stringResource(R.string.ds_ui_your_device_code),
-                style = MaterialTheme.typography.labelLarge,
-                color = colors.onSurfaceVariant,
-            )
-            BoxWithConstraints(Modifier.fillMaxWidth()) {
-                val stack = maxWidth < 300.dp || LocalDensity.current.fontScale > 1.15f
-
-                if (stack)
-                    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                        DeviceCodeControls(device.code, onCopy, onShare, Modifier.fillMaxWidth())
-                        QrCodeCard(device.code, 144.dp)
-                    }
-                else
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
+        Column(Modifier.padding(horizontal = 18.dp)) {
+            BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 18.dp)) {
+                val stacked = maxWidth < 280.dp || LocalDensity.current.fontScale > 1.15f
+                if (stacked) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.fillMaxWidth(),
                     ) {
-                        DeviceCodeControls(device.code, onCopy, onShare, Modifier.weight(1f))
-                        QrCodeCard(device.code, 104.dp)
+                        DeviceCodeControls(device)
+                        QrThumbnail(device.code, 144.dp) { showQr = true }
                     }
+                } else {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        DeviceCodeControls(device, Modifier.weight(1f))
+                        QrThumbnail(device.code, 108.dp) { showQr = true }
+                    }
+                }
             }
-            RegenerateCodeCta(enabled = canRegenerate && !busy, onRegenerate = onRefresh)
             HorizontalDivider()
+            FlowRow(
+                Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                TextButton(onClick = { onCopy(device.code) }) {
+                    Icon(painterResource(R.drawable.ic_copy), null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.ds_ui_copy))
+                }
+                TextButton(onClick = { onShare(device.code) }) {
+                    Icon(Icons.Outlined.Share, null, Modifier.size(18.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text(stringResource(R.string.ds_ui_share))
+                }
+                RegenerateCodeCta(enabled = canRegenerate && !busy, onRegenerate = onRefresh)
+            }
+        }
+    }
+    if (showQr) {
+        AlertDialog(
+            onDismissRequest = { showQr = false },
+            title = { Text(stringResource(R.string.ds_ui_scan_to_call)) },
+            text = { QrCodeCard(device.code) },
+            confirmButton = {
+                TextButton(onClick = { showQr = false }) {
+                    Text(stringResource(R.string.ds_ui_done))
+                }
+            },
+        )
+    }
+}
+
+@Composable
+private fun QrThumbnail(code: String, size: Dp, onExpand: () -> Unit) {
+    val label = stringResource(R.string.ds_ui_expand_qr)
+    Surface(
+        onClick = onExpand,
+        color = Color.White,
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.semantics { onClick(label = label, action = null) },
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            PairingQr(code, Modifier.size(size))
             Text(
-                stringResource(R.string.ds_ui_share_your_code_or_qr_to_receive_a_request),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
+                stringResource(R.string.ds_ui_enlarge),
+                color = Color.DarkGray,
+                style = MaterialTheme.typography.labelSmall,
+                modifier = Modifier.padding(bottom = 6.dp),
             )
         }
     }
 }
 
 @Composable
-internal fun DeviceCodeControls(
-    code: String,
-    onCopy: (String) -> Unit = {},
-    onShare: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
-) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        val codeDescription =
-            stringResource(R.string.ds_ui_device_code_description, DeviceCode.format(code))
+internal fun DeviceCodeControls(device: Device, modifier: Modifier = Modifier) {
+    val code = DeviceCode.format(device.code)
+    val codeDescription = stringResource(R.string.ds_ui_device_code_description, code)
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(
-            DeviceCode.format(code),
-            style =
-                MaterialTheme.typography.displaySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 34.sp,
-                    lineHeight = 44.sp,
-                ),
+            stringResource(R.string.ds_ui_your_device_code),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            code,
+            style = MaterialTheme.typography.displaySmall,
+            fontFamily = FontFamily.Monospace,
+            letterSpacing = 0.5.sp,
             modifier = Modifier.semantics { contentDescription = codeDescription },
         )
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(onClick = { onCopy(code) }) { Text(stringResource(R.string.ds_ui_copy)) }
-            OutlinedButton(onClick = { onShare(code) }) {
-                Text(stringResource(R.string.ds_ui_share))
-            }
-        }
-    }
-}
-
-@Composable
-internal fun RegenerateCodeCta(enabled: Boolean = true, onRegenerate: () -> Unit = {}) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(
-            onClick = onRegenerate,
-            enabled = enabled,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
-        ) {
-            Icon(Icons.Default.Refresh, contentDescription = null)
-            Spacer(Modifier.width(8.dp))
-            Text(stringResource(R.string.ds_ui_regenerate_code))
-        }
         Text(
-            stringResource(R.string.ds_ui_regenerate_code_hint),
+            device.participantName?.let { stringResource(R.string.ds_ui_participant_name, it) }
+                ?: stringResource(R.string.ds_ui_share_your_code_or_qr_to_receive_a_request),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -359,49 +432,48 @@ internal fun RegenerateCodeCta(enabled: Boolean = true, onRegenerate: () -> Unit
 }
 
 @Composable
-internal fun QrCodeCard(code: String, size: androidx.compose.ui.unit.Dp = 144.dp) {
-    Surface(color = Color.White, shape = MaterialTheme.shapes.medium) {
-        Column(Modifier.padding(12.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            PairingQr(code, Modifier.size(size))
-            Text(
-                stringResource(R.string.ds_ui_scan_to_call),
-                style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFF172B2B),
-                modifier = Modifier.padding(top = 8.dp),
-            )
-        }
+internal fun RegenerateCodeCta(enabled: Boolean = true, onRegenerate: () -> Unit = {}) {
+    IconButton(onClick = onRegenerate, enabled = enabled) {
+        Icon(Icons.Default.Refresh, stringResource(R.string.ds_ui_regenerate_code))
     }
 }
 
 @Composable
-internal fun RecentCallsCard(
-    rows: List<RecentDevice>,
-    canCall: Boolean = true,
-    onRecentCall: (RecentDevice) -> Unit = {},
-    onUpdate: (RecentDevice) -> Unit = {},
-    onRemove: (String) -> Unit = {},
-) {
-    val colors = MaterialTheme.colorScheme
-    ElevatedCard(
+internal fun QrCodeCard(code: String) {
+    Column(
         Modifier.fillMaxWidth(),
-        colors = CardDefaults.elevatedCardColors(containerColor = colors.surfaceContainerLow),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Surface(color = Color.White, shape = MaterialTheme.shapes.medium) {
+            PairingQr(code, Modifier.size(256.dp))
+        }
+        Text(
+            DeviceCode.format(code),
+            style = MaterialTheme.typography.titleLarge,
+            fontFamily = FontFamily.Monospace,
+        )
+    }
+}
+
+@Composable
+private fun EmptyRecents() {
+    Surface(
+        Modifier.fillMaxWidth(),
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainer,
+    ) {
+        Row(
+            Modifier.padding(20.dp),
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(Icons.Outlined.Phone, null)
             Text(
-                stringResource(R.string.ds_ui_recent_calls),
-                style = MaterialTheme.typography.titleLarge,
+                stringResource(R.string.ds_ui_recent_devices_names),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            if (rows.isEmpty())
-                Text(
-                    stringResource(
-                        R.string.ds_ui_recent_devices_names,
-                    ),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                )
-            rows.forEach { row ->
-                RecentDeviceRow(row, canCall, onRecentCall, onUpdate, onRemove)
-            }
         }
     }
 }
@@ -415,84 +487,88 @@ internal fun RecentDeviceRow(
     onRemove: (String) -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        var menu by remember(row.id) { mutableStateOf(false) }
-        HorizontalDivider()
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(recentName(row), style = MaterialTheme.typography.titleMedium)
-                    if (
-                        com.epiccrown.directstream.showcase.BuildConfig.DEBUG &&
-                            row.peerName != null &&
-                            row.code != null
-                    )
-                        Text(
-                            stringResource(
-                                R.string.ds_ui_debug_device_code,
-                                DeviceCode.format(requireNotNull(row.code)),
-                            ),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                }
-                Box {
-                    IconButton(onClick = { menu = true }) {
-                        Icon(
-                            Icons.Default.MoreVert,
-                            contentDescription =
-                                stringResource(R.string.ds_ui_device_options, recentName(row)),
-                        )
-                    }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.ds_ui_update_code)) },
-                            onClick = {
-                                menu = false
-                                onUpdate(row)
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.ds_ui_remove)) },
-                            onClick = {
-                                menu = false
-                                onRemove(row.id)
-                            },
-                        )
-                    }
-                }
+    val name = recentName(row)
+    val locale = LocalConfiguration.current.locales[0]
+    val date =
+        remember(row.at, locale) {
+            DateTimeFormatter.ofLocalizedDateTime(java.time.format.FormatStyle.SHORT)
+                .withLocale(locale)
+                .withZone(ZoneId.systemDefault())
+                .format(Instant.ofEpochMilli(row.at))
+        }
+    val incoming = row.direction == CallDirection.INCOMING
+    val missed = row.outcome == CallOutcome.MISSED || row.outcome == CallOutcome.FAILED
+    var menu by remember(row.id) { mutableStateOf(false) }
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Surface(
+            shape = CircleShape,
+            color = if (missed) colors.errorContainer else colors.surfaceContainerHighest,
+        ) {
+            Icon(
+                Icons.AutoMirrored.Filled.ArrowBack,
+                contentDescription =
+                    stringResource(
+                        if (incoming) R.string.ds_ui_incoming_direction
+                        else R.string.ds_ui_outgoing_direction,
+                    ),
+                modifier = Modifier.padding(10.dp).size(20.dp).rotate(if (incoming) -45f else 135f),
+            )
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                name,
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (BuildConfig.DEBUG && row.peerName != null && row.code != null) {
+                Text(
+                    stringResource(R.string.ds_ui_debug_device_code, DeviceCode.format(row.code)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
             }
             Text(
                 stringResource(
                     R.string.ds_ui_recent_summary,
-                    stringResource(
-                        if (row.direction == CallDirection.INCOMING)
-                            R.string.ds_ui_incoming_direction
-                        else R.string.ds_ui_outgoing_direction,
-                    ),
                     callOutcomeLabel(row.outcome),
+                    date,
                 ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (missed) colors.error else colors.onSurfaceVariant,
             )
-            Text(
-                DateTimeFormatter.ofPattern("dd MMM · HH:mm")
-                    .withZone(ZoneId.systemDefault())
-                    .format(Instant.ofEpochMilli(row.at)),
-                style = MaterialTheme.typography.labelSmall,
-                color = colors.onSurfaceVariant,
-            )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { onRecentCall(row) }, enabled = canCall) {
-                    Text(
-                        if (row.code == null) stringResource(R.string.ds_ui_update_code)
-                        else stringResource(R.string.ds_ui_call),
-                    )
-                }
-                if (row.code != null && row.outcome == CallOutcome.FAILED)
-                    TextButton(onClick = { onUpdate(row) }) {
-                        Text(stringResource(R.string.ds_ui_update_code))
-                    }
+        }
+        FilledTonalIconButton(
+            onClick = { if (row.code == null) onUpdate(row) else onRecentCall(row) },
+            enabled = canCall,
+        ) {
+            if (row.code == null)
+                Icon(Icons.Outlined.Edit, stringResource(R.string.ds_ui_update_code))
+            else Icon(Icons.Outlined.Phone, stringResource(R.string.ds_ui_call_person, name))
+        }
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Default.MoreVert, stringResource(R.string.ds_ui_device_options, name))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ds_ui_update_code)) },
+                    onClick = {
+                        menu = false
+                        onUpdate(row)
+                    },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.ds_ui_remove)) },
+                    onClick = {
+                        menu = false
+                        onRemove(row.id)
+                    },
+                )
             }
         }
     }
@@ -529,7 +605,7 @@ internal fun NarrowHomePreview() = PreviewTheme { HomeScreen(ShowcaseData.home, 
 
 @ComponentPreviews
 @Composable
-internal fun BrandHeaderPreview() = PreviewComponent { BrandHeader() }
+internal fun BrandHeaderPreview() = PreviewComponent { BrandHeader(ShowcaseData.home) }
 
 @ComponentPreviews
 @Composable
@@ -545,7 +621,7 @@ internal fun DeviceCodeCardPreview() = PreviewComponent { DeviceCodeCard(Device(
 
 @ComponentPreviews
 @Composable
-internal fun DeviceCodeControlsPreview() = PreviewComponent { DeviceCodeControls("ABC234") }
+internal fun DeviceCodeControlsPreview() = PreviewComponent { DeviceCodeControls(Device("ABC234")) }
 
 @ComponentPreviews
 @Composable
@@ -554,12 +630,12 @@ internal fun QrCodeCardPreview() = PreviewComponent { QrCodeCard("ABC234") }
 @ComponentPreviews
 @Composable
 internal fun RecentCallsCardPreview() = PreviewComponent {
-    RecentCallsCard(ShowcaseData.home.recents)
+    Column { ShowcaseData.home.recents.forEach { RecentDeviceRow(it) } }
 }
 
 @ComponentPreviews
 @Composable
-internal fun EmptyRecentCallsCardPreview() = PreviewComponent { RecentCallsCard(emptyList()) }
+internal fun EmptyRecentCallsCardPreview() = PreviewComponent { EmptyRecents() }
 
 @ComponentPreviews
 @Composable

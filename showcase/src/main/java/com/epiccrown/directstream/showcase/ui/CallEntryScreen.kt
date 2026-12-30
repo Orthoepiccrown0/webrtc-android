@@ -2,16 +2,19 @@ package com.epiccrown.directstream.showcase.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
-import androidx.compose.material3.ElevatedCard
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -21,6 +24,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import com.epiccrown.directstream.api.CallMode
 import com.epiccrown.directstream.showcase.R
 import com.epiccrown.directstream.ui.presentation.Page
 
@@ -39,27 +43,24 @@ internal fun CallEntryScreen(
     cardModifier: Modifier = Modifier,
     inputModifier: Modifier = Modifier,
     scannerAvailable: Boolean = true,
-    mode: com.epiccrown.directstream.api.CallMode = com.epiccrown.directstream.api.CallMode.Video,
-    onModeChange: (com.epiccrown.directstream.api.CallMode) -> Unit = {},
-    availableModes: Set<com.epiccrown.directstream.api.CallMode> =
-        com.epiccrown.directstream.api.CallMode.entries.toSet(),
+    mode: CallMode = CallMode.Video,
+    onModeChange: (CallMode) -> Unit = {},
+    availableModes: Set<CallMode> = CallMode.entries.toSet(),
 ) {
     Page(stringResource(R.string.ds_ui_call_a_device), onBack) {
         error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
         permissionMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        androidx.compose.foundation.layout.FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            com.epiccrown.directstream.api.CallMode.entries.forEach { choice ->
-                androidx.compose.material3.FilterChip(
+        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+            CallMode.entries.forEachIndexed { index, choice ->
+                SegmentedButton(
+                    shape = SegmentedButtonDefaults.itemShape(index, CallMode.entries.size),
                     selected = choice == mode,
                     onClick = { onModeChange(choice) },
                     enabled = !busy && choice in availableModes,
                     label = {
                         Text(
                             stringResource(
-                                if (choice == com.epiccrown.directstream.api.CallMode.Audio)
-                                    R.string.ds_ui_audio_call
+                                if (choice == CallMode.Audio) R.string.ds_ui_audio_call
                                 else R.string.ds_ui_video_call,
                             ),
                         )
@@ -67,8 +68,12 @@ internal fun CallEntryScreen(
                 )
             }
         }
-        if (com.epiccrown.directstream.api.CallMode.Audio !in availableModes)
-            Text(stringResource(R.string.ds_ui_existing_service_video_audio))
+        if (CallMode.Audio !in availableModes)
+            Text(
+                stringResource(R.string.ds_ui_existing_service_video_audio),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         DeviceCodeEntryCard(
             input,
             onInputChange,
@@ -97,7 +102,7 @@ internal fun DeviceCodeEntryCard(
     inputModifier: Modifier = Modifier,
     scannerAvailable: Boolean = true,
 ) {
-    ElevatedCard(modifier.fillMaxWidth()) {
+    OutlinedCard(modifier.fillMaxWidth()) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             OutlinedTextField(
                 value = input,
@@ -114,17 +119,25 @@ internal fun DeviceCodeEntryCard(
                         keyboardType = KeyboardType.Ascii,
                         imeAction = ImeAction.Done,
                     ),
-                keyboardActions = KeyboardActions(onDone = { onSubmit() }),
+                keyboardActions =
+                    KeyboardActions(onDone = { if (requestEnabled && !busy) onSubmit() }),
                 modifier = inputModifier.fillMaxWidth().testTag("device-code-input"),
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onSubmit, enabled = requestEnabled) {
-                    Text(stringResource(R.string.ds_ui_request_connection))
+            Button(
+                onClick = onSubmit,
+                enabled = requestEnabled && !busy,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
+            ) {
+                Text(stringResource(R.string.ds_ui_request_connection))
+            }
+            if (scannerAvailable) {
+                OutlinedButton(
+                    onClick = onScan,
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                ) {
+                    Text(stringResource(R.string.ds_ui_scan_qr))
                 }
-                if (scannerAvailable)
-                    OutlinedButton(onClick = onScan, enabled = !busy) {
-                        Text(stringResource(R.string.ds_ui_scan_qr))
-                    }
             }
         }
     }

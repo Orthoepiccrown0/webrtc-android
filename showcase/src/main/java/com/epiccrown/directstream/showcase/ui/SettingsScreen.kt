@@ -18,6 +18,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.Surface
@@ -28,9 +30,12 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -39,7 +44,6 @@ import com.epiccrown.directstream.InitializationStatus
 import com.epiccrown.directstream.SetupStatus
 import com.epiccrown.directstream.api.ConfigurationCheck
 import com.epiccrown.directstream.showcase.R
-import com.epiccrown.directstream.ui.presentation.CameraGlyph
 import com.epiccrown.directstream.ui.presentation.Page
 
 data class SamplePermissions(
@@ -49,6 +53,7 @@ data class SamplePermissions(
     val fullScreen: Boolean = false,
     val fullScreenSupported: Boolean = false,
     val highPriorityIncomingChannel: Boolean = true,
+    val appNotificationsEnabled: Boolean = notifications,
 )
 
 @Composable
@@ -60,8 +65,7 @@ internal fun SettingsScreen(
     codecState: com.epiccrown.directstream.api.CallCodecState =
         com.epiccrown.directstream.api.CallCodecState(),
     onCodecPreferences: (com.epiccrown.directstream.api.CallCodecPreferences) -> Unit = {},
-    onEnableNotifications: () -> Unit = {},
-    onNotificationSettings: () -> Unit = {},
+    onCallAlerts: () -> Unit = {},
     onAppSettings: () -> Unit = {},
     onFullScreenSettings: () -> Unit = {},
     onClearRecents: () -> Unit = {},
@@ -71,7 +75,7 @@ internal fun SettingsScreen(
     var clear by remember { mutableStateOf(false) }
     Page(stringResource(R.string.ds_ui_settings), onBack) {
         SdkOverviewCard(sampleVersion)
-        SettingsGroup(stringResource(R.string.ds_ui_build_with_direct_stream)) {
+        ShowcaseGroup(stringResource(R.string.ds_ui_build_with_direct_stream)) {
             SettingsActionRow(
                 stringResource(R.string.ds_ui_integration_guide),
                 stringResource(
@@ -82,8 +86,7 @@ internal fun SettingsScreen(
             )
         }
         SetupStatusCard(setup)
-        CodecSettingsCard(codecState, onCodecPreferences)
-        SettingsGroup(stringResource(R.string.ds_ui_permissions_call_alerts)) {
+        ShowcaseGroup(stringResource(R.string.ds_ui_permissions_call_alerts)) {
             SettingsActionRow(
                 stringResource(R.string.ds_ui_camera),
                 if (permissions.camera) stringResource(R.string.ds_ui_allowed)
@@ -115,15 +118,10 @@ internal fun SettingsScreen(
                     stringResource(
                         R.string.ds_ui_disabled_or_blocked_open_the_sample_to_check_requests,
                     ),
-                if (permissions.notifications) stringResource(R.string.ds_ui_notification_settings)
-                else stringResource(R.string.ds_ui_enable_notifications),
-                if (permissions.notifications) onNotificationSettings else onEnableNotifications,
-                permissions.notifications,
+                stringResource(R.string.ds_ui_configure_call_alerts),
+                onCallAlerts,
+                permissions.notifications && permissions.highPriorityIncomingChannel,
             )
-            if (!permissions.notifications)
-                TextButton(onClick = onNotificationSettings) {
-                    Text(stringResource(R.string.ds_ui_open_notification_settings))
-                }
             if (permissions.fullScreenSupported) {
                 HorizontalDivider()
                 SettingsActionRow(
@@ -146,7 +144,8 @@ internal fun SettingsScreen(
                 modifier = Modifier.padding(16.dp),
             )
         }
-        SettingsGroup(stringResource(R.string.ds_ui_sample_data)) {
+        CodecSettingsCard(codecState, onCodecPreferences)
+        ShowcaseGroup(stringResource(R.string.ds_ui_sample_data)) {
             SettingsActionRow(
                 stringResource(R.string.ds_ui_recent_calls),
                 stringResource(
@@ -170,9 +169,13 @@ internal fun SettingsScreen(
 }
 
 @Composable
-internal fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun ShowcaseGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, style = MaterialTheme.typography.titleMedium)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
         OutlinedCard(Modifier.fillMaxWidth()) { Column(content = content) }
     }
 }
@@ -185,16 +188,27 @@ internal fun SdkOverviewCard(sampleVersion: String) {
         modifier = Modifier.fillMaxWidth(),
     ) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CameraGlyph(Modifier.size(32.dp))
-            Text(
-                stringResource(R.string.ds_ui_direct_stream_sdk_sample),
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(stringResource(R.string.ds_ui_two_way_video_and_audio_with_explicit_acceptance))
-            Text(
-                stringResource(R.string.ds_ui_sdk_versions, DIRECT_STREAM_VERSION, sampleVersion),
-                style = MaterialTheme.typography.labelMedium,
-            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Icon(painterResource(R.drawable.ds_brand), null, Modifier.size(40.dp))
+                Column {
+                    Text(
+                        stringResource(R.string.ds_ui_direct_stream_sdk_sample),
+                        style = MaterialTheme.typography.titleLarge,
+                    )
+                    Text(
+                        stringResource(
+                            R.string.ds_ui_sdk_versions,
+                            DIRECT_STREAM_VERSION,
+                            sampleVersion,
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
@@ -210,42 +224,45 @@ internal fun SettingsActionRow(
 ) {
     val actionDescription =
         stringResource(R.string.ds_ui_settings_action_description, action, title)
-    Column(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (positive != null)
-                Icon(
-                    if (positive) Icons.Default.Check else Icons.Default.Info,
-                    contentDescription = null,
-                    tint =
-                        if (positive) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            Text(title, style = MaterialTheme.typography.titleSmall)
-        }
-        Text(
-            description,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        TextButton(
-            onClick = onClick,
-            enabled = enabled,
-            modifier = Modifier.semantics { contentDescription = actionDescription },
-            contentPadding = PaddingValues(horizontal = 8.dp),
-        ) {
-            Text(action)
-            Spacer(Modifier.width(8.dp))
-            Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
-        }
-    }
+    ListItem(
+        colors =
+            ListItemDefaults.colors(
+                containerColor = androidx.compose.ui.graphics.Color.Transparent,
+            ),
+        content = { Text(title) },
+        leadingContent =
+            positive?.let { allowed ->
+                {
+                    Icon(
+                        if (allowed) Icons.Default.Check else Icons.Default.Info,
+                        contentDescription = null,
+                        tint =
+                            if (allowed) MaterialTheme.colorScheme.primary
+                            else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+        supportingContent = {
+            Column {
+                Text(description)
+                TextButton(
+                    onClick = onClick,
+                    enabled = enabled,
+                    modifier = Modifier.semantics { contentDescription = actionDescription },
+                    contentPadding = PaddingValues(horizontal = 8.dp),
+                ) {
+                    Text(action)
+                    Spacer(Modifier.width(8.dp))
+                    Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null)
+                }
+            }
+        },
+    )
 }
 
 @Composable
 internal fun SetupStatusCard(setup: SetupStatus?) {
-    SettingsGroup(stringResource(R.string.ds_ui_setup_status)) {
+    ShowcaseGroup(stringResource(R.string.ds_ui_setup_status)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(
                 setup?.provider ?: stringResource(R.string.ds_ui_provider_not_initialized),
@@ -305,7 +322,7 @@ internal fun SetupStatusCard(setup: SetupStatus?) {
 
 @Composable
 internal fun SdkLimitationsCard() {
-    SettingsGroup(stringResource(R.string.ds_ui_about_this_sample)) {
+    ShowcaseGroup(stringResource(R.string.ds_ui_about_this_sample)) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
                 stringResource(R.string.ds_ui_android_11_api_30_and_newer),
@@ -338,13 +355,13 @@ internal fun IntegrationGuideScreen(onBack: () -> Unit = {}, onCopy: (String) ->
             style = MaterialTheme.typography.headlineSmall,
         )
         Text(stringResource(R.string.ds_ui_install_guide_intro_body))
-        SettingsGroup(stringResource(R.string.ds_ui_install_ownership_title)) {
+        ShowcaseGroup(stringResource(R.string.ds_ui_install_ownership_title)) {
             Text(stringResource(R.string.ds_ui_install_ownership_body), Modifier.padding(16.dp))
         }
         IntegrationSnippet(
             stringResource(R.string.ds_ui_install_dependencies_title),
             stringResource(R.string.ds_ui_install_dependencies_body),
-            stringResource(R.string.ds_ui_install_dependencies_code),
+            stringResource(R.string.ds_ui_install_dependencies_code, DIRECT_STREAM_VERSION),
             onCopy,
         )
         IntegrationSnippet(
@@ -389,10 +406,10 @@ internal fun IntegrationGuideScreen(onBack: () -> Unit = {}, onCopy: (String) ->
             stringResource(R.string.ds_ui_install_regenerate_code),
             onCopy,
         )
-        SettingsGroup(stringResource(R.string.ds_ui_install_showcase_title)) {
+        ShowcaseGroup(stringResource(R.string.ds_ui_install_showcase_title)) {
             Text(stringResource(R.string.ds_ui_install_showcase_body), Modifier.padding(16.dp))
         }
-        SettingsGroup(stringResource(R.string.ds_ui_install_backend_title)) {
+        ShowcaseGroup(stringResource(R.string.ds_ui_install_backend_title)) {
             Text(stringResource(R.string.ds_ui_install_backend_body), Modifier.padding(16.dp))
         }
     }
@@ -405,7 +422,7 @@ internal fun IntegrationSnippet(
     code: String,
     onCopy: (String) -> Unit = {},
 ) {
-    SettingsGroup(title) {
+    ShowcaseGroup(title) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(description, style = MaterialTheme.typography.bodyMedium)
             Surface(
@@ -420,6 +437,8 @@ internal fun IntegrationSnippet(
                 )
             }
             TextButton(onClick = { onCopy(code) }) {
+                Icon(painterResource(R.drawable.ic_copy), null, Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.ds_ui_copy_snippet))
             }
         }
@@ -471,7 +490,7 @@ internal fun IntegrationGuidePreview() = PreviewTheme { IntegrationGuideScreen()
 @ComponentPreviews
 @Composable
 internal fun SettingsGroupPreview() = PreviewComponent {
-    SettingsGroup(stringResource(R.string.ds_ui_sample_data)) {
+    ShowcaseGroup(stringResource(R.string.ds_ui_sample_data)) {
         Text("Private device history", Modifier.padding(16.dp))
     }
 }

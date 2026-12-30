@@ -1,7 +1,6 @@
 package com.epiccrown.directstream.ui.presentation
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -11,9 +10,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Phone
@@ -28,7 +27,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.epiccrown.directstream.api.CallSnapshot
 import com.epiccrown.directstream.api.PairingRequest
@@ -78,29 +76,13 @@ fun IncomingCallScreen(
 
 @Composable
 internal fun IncomingCallerCard(state: CallSnapshot, request: PairingRequest) {
-    val colors = MaterialTheme.colorScheme
     Column(
-        Modifier.fillMaxWidth().padding(vertical = 24.dp),
+        Modifier.fillMaxWidth().padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Surface(shape = CircleShape, color = colors.primaryContainer) {
-            Box(Modifier.size(112.dp), contentAlignment = Alignment.Center) {
-                if (state.mode == com.epiccrown.directstream.api.CallMode.Audio)
-                    Icon(Icons.Default.Phone, null, Modifier.size(56.dp))
-                else CameraGlyph(Modifier.size(56.dp))
-            }
-        }
+        CallEmblem(audio = state.mode == com.epiccrown.directstream.api.CallMode.Audio)
         PeerName(state, request)
-        Text(
-            stringResource(
-                if (state.mode == com.epiccrown.directstream.api.CallMode.Audio)
-                    R.string.ds_ui_wants_to_audio_call_you
-                else R.string.ds_ui_wants_to_video_call_you,
-            ),
-            style = MaterialTheme.typography.bodyLarge,
-            color = colors.onSurfaceVariant,
-        )
     }
 }
 
@@ -113,7 +95,7 @@ internal fun IncomingCallActions(
     onDecline: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
-    Surface(color = colors.background) {
+    Surface(color = colors.surfaceContainerLow) {
         Column(
             Modifier.fillMaxWidth()
                 .windowInsetsPadding(
@@ -121,29 +103,24 @@ internal fun IncomingCallActions(
                         WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
                     ),
                 )
+                .wrapContentWidth()
+                .widthIn(max = 540.dp)
+                .fillMaxWidth()
                 .padding(20.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             message?.let {
                 Text(it, color = colors.error, style = MaterialTheme.typography.bodyMedium)
             }
-            Text(
-                stringResource(
-                    R.string.ds_ui_camera_and_microphone_start_after_you_accept_unlocking,
-                ),
-                style = MaterialTheme.typography.bodyMedium,
-                color = colors.onSurfaceVariant,
-                textAlign = TextAlign.Center,
-            )
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                 Button(
                     onClick = onDecline,
                     enabled = canDecline,
-                    modifier = Modifier.weight(1f).heightIn(min = 72.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 64.dp),
                     colors =
                         ButtonDefaults.buttonColors(
-                            containerColor = colors.error,
-                            contentColor = colors.onError,
+                            containerColor = colors.errorContainer,
+                            contentColor = colors.onErrorContainer,
                         ),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -154,7 +131,7 @@ internal fun IncomingCallActions(
                 Button(
                     onClick = onAccept,
                     enabled = canAccept,
-                    modifier = Modifier.weight(1f).heightIn(min = 72.dp),
+                    modifier = Modifier.weight(1f).heightIn(min = 64.dp),
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Icon(Icons.Default.Phone, contentDescription = null)

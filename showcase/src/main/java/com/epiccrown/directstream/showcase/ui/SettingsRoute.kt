@@ -16,19 +16,18 @@ import com.epiccrown.directstream.SetupStatus
 /** Android permission/status adapter. SettingsScreen remains a stateless, previewable view. */
 @Composable
 internal fun SettingsRoute(
-    permissionRevision: Int,
+    permissions: SamplePermissions,
     hasRecents: Boolean,
     codecState: com.epiccrown.directstream.api.CallCodecState,
     onCodecPreferences: (com.epiccrown.directstream.api.CallCodecPreferences) -> Unit,
     setup: SetupStatus?,
     sampleVersion: String,
-    onEnableNotifications: () -> Unit,
+    onCallAlerts: () -> Unit,
     onClearRecents: () -> Unit,
     onIntegration: () -> Unit,
     onBack: () -> Unit,
 ) {
     val context = LocalContext.current
-    val permissions = rememberSamplePermissions(permissionRevision)
     SettingsScreen(
         hasRecents = hasRecents,
         setup = setup,
@@ -36,14 +35,7 @@ internal fun SettingsRoute(
         permissions = permissions,
         codecState = codecState,
         onCodecPreferences = onCodecPreferences,
-        onEnableNotifications = onEnableNotifications,
-        onNotificationSettings = {
-            context.startActivity(
-                Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
-                    .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
-                    .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "incoming-calls"),
-            )
-        },
+        onCallAlerts = onCallAlerts,
         onAppSettings = {
             context.startActivity(
                 Intent(
@@ -85,6 +77,12 @@ internal fun rememberSamplePermissions(permissionRevision: Int): SamplePermissio
                 .getPackageInfo(context.packageName, PackageManager.GET_PERMISSIONS)
                 .requestedPermissions
                 .orEmpty()
+        val incoming = manager.getNotificationChannel(IncomingChannel)
+        val notificationsEnabled =
+            manager.areNotificationsEnabled() &&
+                (Build.VERSION.SDK_INT < 33 ||
+                    context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                        PackageManager.PERMISSION_GRANTED)
         SamplePermissions(
             camera =
                 context.checkSelfPermission(Manifest.permission.CAMERA) ==
@@ -92,13 +90,12 @@ internal fun rememberSamplePermissions(permissionRevision: Int): SamplePermissio
             microphone =
                 context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) ==
                     PackageManager.PERMISSION_GRANTED,
+            appNotificationsEnabled = notificationsEnabled,
             notifications =
-                manager.areNotificationsEnabled() &&
-                    manager.getNotificationChannel("incoming-calls")?.importance !=
-                        android.app.NotificationManager.IMPORTANCE_NONE,
+                notificationsEnabled &&
+                    incoming?.importance != android.app.NotificationManager.IMPORTANCE_NONE,
             highPriorityIncomingChannel =
-                (manager.getNotificationChannel("incoming-calls")?.importance
-                    ?: android.app.NotificationManager.IMPORTANCE_HIGH) >=
+                (incoming?.importance ?: android.app.NotificationManager.IMPORTANCE_HIGH) >=
                     android.app.NotificationManager.IMPORTANCE_HIGH,
             fullScreen = Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent(),
             fullScreenSupported =

@@ -10,15 +10,15 @@
     <string name="ds_sdk_end_call">"End call"</string>
     <string
         name="ds_sdk_call_connection_failed_start_a_new_approved_request"
-    >"Call connection failed. Start a new approved request."</string>
+    >"Could not connect. Try calling again."</string>
     <string name="ds_sdk_client_has_been_disposed">"Client has been disposed."</string>
     <string
         name="ds_sdk_complete_the_host_provider_configuration"
     >"Complete the host provider configuration."</string>
-    <string name="ds_sdk_self_calls_are_not_allowed">"Self calls are not allowed."</string>
+    <string name="ds_sdk_self_calls_are_not_allowed">"Enter a code for a different device."</string>
     <string
         name="ds_sdk_open_and_unlock_the_call_ui_before_starting_media"
-    >"Open and unlock the call UI before starting media."</string>
+    >"Unlock your device and open the call screen to continue."</string>
     <string
         name="ds_sdk_configure_returnactivity_for_notification_actions"
     >"Configure returnActivity for notification actions."</string>
@@ -31,7 +31,7 @@
     >"Could not save recent calls on this device."</string>
     <string
         name="ds_session_check_host_supplied_provider_configuration"
-    >"Check host-supplied provider configuration."</string>
+    >"Check the provider settings in the app configuration."</string>
     <string
         name="ds_session_pending_call_cancelled_device_code_refreshed"
     >"Pending call cancelled. Device code refreshed."</string>
@@ -45,8 +45,8 @@
     <string name="ds_session_call_cancelled">"Call cancelled."</string>
     <string
         name="ds_session_open_the_app_to_approve_and_start_the_camera"
-    >"Open the app to approve and start the camera."</string>
-    <string name="ds_session_no_incoming_request">"No incoming request."</string>
+    >"Open the app to answer the call."</string>
+    <string name="ds_session_no_incoming_request">"There is no incoming call."</string>
     <string
         name="ds_session_call_cancelled_because_the_app_was_left_during_setup"
     >"Call cancelled because the app was left during setup."</string>
