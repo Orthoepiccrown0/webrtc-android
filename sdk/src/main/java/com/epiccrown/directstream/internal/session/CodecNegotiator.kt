@@ -4,6 +4,7 @@ import com.epiccrown.directstream.api.*
 import java.util.UUID
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.retryWhen
 
 /** All protocol state is owned by the session scope (Main), not by native callbacks or UI. */
 internal class CodecNegotiator(
@@ -44,7 +45,8 @@ internal class CodecNegotiator(
     private var mediaReady = false
     private var closed = false
     private var restartPending = false
-    private var lastRestartAt = 0L
+    private var lastRestartAt: Long? = null
+    private var restartTimer: Job? = null
     private val retired = linkedSetOf<String>()
     private val seen = mutableMapOf<Pair<String, CodecSignalKind>, CodecSignal>()
     private val ownedJobs = mutableListOf<Job>()
@@ -125,14 +127,21 @@ internal class CodecNegotiator(
         CodecSelector.validateLocal(localCapabilities, localPreferences, mode)
         state(CodecPhase.PREPARING)
         launch {
-            signaling.codecSignals(room, role).collect { signal ->
-                if (closed || signal.transactionId in retired) return@collect
-                val key = signal.transactionId to signal.kind
-                if (seen[key] == signal) return@collect
-                if (seen.size >= 4096) throw CodecException(CodecFailureReason.PEER_UNAVAILABLE)
-                seen[key] = signal
-                handle(signal)
-            }
+            signaling
+                .codecSignals(room, role)
+                .retryWhen { error, retry ->
+                    if (!ServerRecovery.retryable(error) || retry >= 3) return@retryWhen false
+                    delay(ServerRecovery.backoff(retry.toInt() + 1))
+                    true
+                }
+                .collect { signal ->
+                    if (closed || signal.transactionId in retired) return@collect
+                    val key = signal.transactionId to signal.kind
+                    if (seen[key] == signal) return@collect
+                    if (seen.size >= 4096) throw CodecException(CodecFailureReason.PEER_UNAVAILABLE)
+                    seen[key] = signal
+                    handle(signal)
+                }
         }
         launch {
             signaling.descriptions(room, role).collect { description ->
@@ -206,6 +215,7 @@ internal class CodecNegotiator(
                 retire(id)
                 pendingRequest = null
                 state(CodecPhase.ACTIVE, CodecFailureReason.TIMEOUT)
+                drainRestart()
             }
         }
         launch {
@@ -216,12 +226,33 @@ internal class CodecNegotiator(
 
     fun restartIce() {
         if (role != Role.SENDER || closed) return
-        if (current != null || pendingRequest != null || !mediaReady || selected == null) {
-            restartPending = true
+        restartPending = true
+        drainRestart()
+    }
+
+    private fun drainRestart() {
+        if (
+            !restartPending ||
+                closed ||
+                current != null ||
+                pendingRequest != null ||
+                recovering != null ||
+                !mediaReady ||
+                selected == null
+        )
+            return
+        val now = System.nanoTime() / 1_000_000
+        val remaining = lastRestartAt?.let { 5_000L - (now - it) } ?: 0L
+        if (remaining > 0) {
+            if (restartTimer?.isActive != true)
+                restartTimer = scope.launch {
+                    delay(remaining)
+                    restartTimer = null
+                    drainRestart()
+                }
             return
         }
-        val now = System.nanoTime() / 1_000_000
-        if (now - lastRestartAt < 5_000) return
+        restartPending = false
         lastRestartAt = now
         launch {
             begin(
@@ -290,6 +321,7 @@ internal class CodecNegotiator(
             pendingRequest = null
             requestTimer?.cancel()
             state(CodecPhase.ACTIVE, reason)
+            drainRestart()
         }
         send(CodecSignal(id, CodecSignalKind.REJECT, failure = reason))
         if (selected == null) throw CodecException(reason)
@@ -393,6 +425,7 @@ internal class CodecNegotiator(
                     pendingRequest = null
                     requestTimer?.cancel()
                     state(CodecPhase.ACTIVE, reason)
+                    drainRestart()
                 } else {
                     retire(id)
                     if (selected == null) {
@@ -463,10 +496,7 @@ internal class CodecNegotiator(
         state(CodecPhase.ACTIVE, recovering)
         recovering = null
         seenLocalPreferences.remove(tx.id)
-        if (restartPending) {
-            restartPending = false
-            restartIce()
-        }
+        drainRestart()
     }
 
     private suspend fun abort(tx: Transaction, reason: CodecFailureReason, notify: Boolean = true) {
@@ -493,6 +523,7 @@ internal class CodecNegotiator(
         }
         if (!tx.committed) {
             state(CodecPhase.ACTIVE, reason)
+            drainRestart()
             return
         }
         recovering = reason
@@ -516,6 +547,8 @@ internal class CodecNegotiator(
 
     fun close() {
         closed = true
+        restartTimer?.cancel()
+        restartPending = false
         current?.timeout?.cancel()
         requestTimer?.cancel()
         ownedJobs.toList().forEach { it.cancel() }

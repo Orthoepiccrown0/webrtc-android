@@ -60,6 +60,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -657,12 +658,14 @@ internal fun VideoSurface(
     modifier: Modifier,
     mirror: Boolean = false,
 ) {
-    AndroidView(
-        modifier = modifier,
-        factory = { context -> rtc.createView(context, feed, mirror) },
-        update = { rtc.updateView(it, mirror) },
-        onRelease = { rtc.releaseView(it) },
-    )
+    key(rtc, feed) {
+        AndroidView(
+            modifier = modifier,
+            factory = { context -> rtc.createView(context, feed, mirror) },
+            update = { rtc.updateView(it, mirror) },
+            onRelease = { rtc.releaseView(it) },
+        )
+    }
 }
 
 /**

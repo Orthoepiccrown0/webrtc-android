@@ -145,12 +145,17 @@ when upgrading. Patch releases are compatible fixes; minor releases add compatib
 APIs/capabilities; major releases contain breaking API/behavior changes or raised
 minimum Android/build requirements.
 
-`api/*.api` is the reviewed public JVM facade baseline, including post-login name
-activation/updates. Both aggregate and direct publication require boundary/API
-checks. Never regenerate the baseline solely to silence a failure: review the change
-first, then explicitly run `sdkApiDump`. JVM declaration checks do not replace
-Kotlin source, behavior or custom-provider protocol compatibility review. SDK
-versions are independent of the existing v1 admission/push/codec wire protocols.
+### Reviewing compatibility
+
+Run `./gradlew sdkApiCheck` to compare the release AARs with the reviewed declarations. The module files in `api/` track JVM signatures. `api/kotlin.api` also records Kotlin parameter names, default argument availability, type nullability and file facades in the public packages. New top-level functions are discovered from Kotlin metadata, including files with a custom JVM name.
+
+Inspect the diff before accepting an intentional API change with `./gradlew sdkApiDump`. A parameter rename can break named arguments even if the JVM signature stays the same. Review behavior, actual default values and provider protocols separately. SDK releases and the v1 wire protocols have independent versions.
+
+### Packaged installation guides
+
+The [SDK wiki](wiki/Home.md) is versioned with the source and included under `docs/wiki/` in every documentation archive. When reviewing a Kotlin API change, update the [method index](wiki/Methods.md) and its linked purpose page in the same change. Check default values and suspending functions against the source, since the baseline records only part of that information.
+
+`renderSdkGuides` uses the resolved `sdkVersion` to prepare installation examples in `build/generated/sdk-guides`. All five documentation archives include those copies. The source checkout stays unchanged during packaging. The post-release version update uses the same markers, preserving historical examples.
 
 ## Release evidence and remaining device gates
 

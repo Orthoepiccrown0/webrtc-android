@@ -12,11 +12,21 @@ import com.google.firebase.database.ChildEventListener
 import com.google.firebase.database.DataSnapshot
 import com.google.firebase.database.DatabaseError
 import com.google.firebase.database.ValueEventListener
+import kotlinx.coroutines.channels.ProducerScope
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.tasks.await
 import timber.log.Timber
+
+// Never block the Firebase callback thread. Ordered listeners replay on resubscription.
+// Snapshot flows conflate so they always retain the latest state.
+internal fun <T> ProducerScope<T>.deliver(value: T) {
+    val result = trySend(value)
+    if (result.isFailure && !result.isClosed) close(java.io.IOException("Signaling buffer full"))
+}
 
 class FirebaseSignaling(private val clients: FirebaseClients) {
     fun connectionStates(): Flow<Boolean> = callbackFlow {
@@ -24,7 +34,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
         val listener =
             object : ValueEventListener {
                 override fun onDataChange(data: DataSnapshot) {
-                    trySend(data.getValue(Boolean::class.java) == true)
+                    deliver(data.getValue(Boolean::class.java) == true)
                 }
 
                 override fun onCancelled(error: DatabaseError) {
@@ -34,6 +44,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
         ref.addValueEventListener(listener)
         awaitClose { ref.removeEventListener(listener) }
     }
+        .conflate()
 
     private fun room(id: String) = clients.database.getReference("rooms").child(id)
 
@@ -76,7 +87,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
                     val type = data.child("type").getValue(String::class.java) ?: return
                     Timber.tag("Signaling")
                         .d("Received remote %s description (%d chars)", type, sdp.length)
-                    trySend(
+                    deliver(
                         SignalDescription(
                             type,
                             sdp,
@@ -93,6 +104,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
         ref.addValueEventListener(listener)
         awaitClose { ref.removeEventListener(listener) }
     }
+        .conflate()
 
     suspend fun publishCodecSignal(id: String, role: Role, signal: CodecSignal) {
         room(id)
@@ -120,7 +132,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
                                 CodecProtocol.VERSION,
                         )
                         val value = data.child("payload").getValue(String::class.java) ?: return
-                        trySend(CodecProtocol.decode(value))
+                        deliver(CodecProtocol.decode(value))
                     } catch (error: Exception) {
                         close(error)
                     }
@@ -150,6 +162,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
         ref.addChildEventListener(listener)
         awaitClose { ref.removeEventListener(listener) }
     }
+        .buffer(4096)
 
     suspend fun publishCandidate(id: String, role: Role, candidate: SignalCandidate) {
         room(id)
@@ -174,7 +187,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
                 override fun onChildAdded(data: DataSnapshot, previousChildName: String?) {
                     val candidate = data.child("candidate").getValue(String::class.java) ?: return
                     val index = data.child("sdpMLineIndex").getValue(Int::class.java) ?: return
-                    trySend(
+                    deliver(
                         SignalCandidate(
                             data.key!!,
                             data.child("sdpMid").getValue(String::class.java),
@@ -198,19 +211,20 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
         ref.addChildEventListener(listener)
         awaitClose { ref.removeEventListener(listener) }
     }
+        .buffer(4096)
 
     fun ended(id: String): Flow<Boolean> = callbackFlow {
         val ref = room(id).child("metadata/status")
         val listener =
             object : ValueEventListener {
                 override fun onDataChange(data: DataSnapshot) {
-                    trySend(data.value == "ended" || !data.exists())
+                    deliver(data.value == "ended" || !data.exists())
                 }
 
                 override fun onCancelled(error: DatabaseError) {
                     Timber.tag("Signaling").w("Database listener cancelled (code=%d)", error.code)
                     if (error.code == DatabaseError.PERMISSION_DENIED) {
-                        trySend(true)
+                        deliver(true)
                         close()
                     } else close(error.providerFailure())
                 }
@@ -218,6 +232,7 @@ class FirebaseSignaling(private val clients: FirebaseClients) {
         ref.addValueEventListener(listener)
         awaitClose { ref.removeEventListener(listener) }
     }
+        .conflate()
 
     suspend fun presence(id: String, role: Role, connected: Boolean) {
         Timber.tag("Signaling").d("Setting %s presence: %s", role, connected)

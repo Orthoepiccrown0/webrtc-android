@@ -11,6 +11,7 @@ import com.google.firebase.database.ValueEventListener
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flow
@@ -38,25 +39,26 @@ class FirebaseAdmissionEvents(private val clients: FirebaseClients) {
     private fun <T> observe(path: String, parse: (DataSnapshot) -> T): Flow<T> = flow {
         val uid = clients.signIn()
         emitAll(
-            callbackFlow {
-                val ref = clients.database.getReference("control/events").child(uid).child(path)
-                val listener =
-                    object : ValueEventListener {
-                        override fun onDataChange(data: DataSnapshot) {
-                            try {
-                                trySend(parse(data))
-                            } catch (error: Exception) {
-                                close(error)
+            callbackFlow<T> {
+                    val ref = clients.database.getReference("control/events").child(uid).child(path)
+                    val listener =
+                        object : ValueEventListener {
+                            override fun onDataChange(data: DataSnapshot) {
+                                try {
+                                    deliver(parse(data))
+                                } catch (error: Exception) {
+                                    close(error)
+                                }
+                            }
+
+                            override fun onCancelled(error: DatabaseError) {
+                                close(error.providerFailure())
                             }
                         }
-
-                        override fun onCancelled(error: DatabaseError) {
-                            close(error.providerFailure())
-                        }
-                    }
-                ref.addValueEventListener(listener)
-                awaitClose { ref.removeEventListener(listener) }
-            },
+                    ref.addValueEventListener(listener)
+                    awaitClose { ref.removeEventListener(listener) }
+                }
+                .conflate(),
         )
     }
         .distinctUntilChanged()

@@ -125,4 +125,18 @@
     <string name="ds_incoming_caller">"%1$s caller"</string>
     <string name="ds_audio_other_device">Audio device</string>
     <string name="ds_incoming_incoming_audio_call">Incoming audio call</string>
+    <string name="ds_cancellation_pending">Could not confirm cancellation. The SDK will retry when connected.</string>
+    <string name="ds_push_queued">Push token saved. Registration is pending.</string>
+    <string name="ds_sdk_name_timeout">Name update timed out; retry.</string>
+    <string name="ds_sdk_cleanup_pending">Registration cleanup is pending connectivity.</string>
+    <string name="ds_sdk_activate_first">Activate calling first.</string>
+    <string name="ds_sdk_inactive">Calling is inactive.</string>
+    <string name="ds_sdk_invalid_request">Invalid request identifier.</string>
+    <string name="ds_sdk_no_camera">Audio calls have no camera.</string>
+    <string name="ds_sdk_stale_call">Call is no longer current.</string>
+    <string name="ds_sdk_invalid_token">Invalid push token.</string>
+    <string name="ds_sdk_push_unavailable">Push is not configured.</string>
+    <string name="ds_sdk_push_timeout">Push registration timed out.</string>
+    <string name="ds_sdk_validation_timeout">Incoming validation timed out.</string>
+    <string name="ds_sdk_unsupported_mode">Call mode is unsupported by this service.</string>
 </resources>

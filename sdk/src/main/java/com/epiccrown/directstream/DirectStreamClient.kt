@@ -184,7 +184,7 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                 CallState(
                     value.session,
                     value.mode,
-                    value.latestAttempt?.requestId,
+                    value.controlId(),
                     value.latestAttempt,
                     value.failure,
                     value.peerDisplayName,
@@ -231,7 +231,12 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
     private suspend fun updateParticipantNameLocked(value: String?, generation: Long): CallResult {
         if (generation != registrationGeneration) return staleCall()
         if (disposed)
-            return CallResult.Failure(CallFailure(FailureKind.DISPOSED, "Client disposed."))
+            return CallResult.Failure(
+                CallFailure(
+                    FailureKind.DISPOSED,
+                    context.getString(R.string.ds_sdk_client_has_been_disposed),
+                ),
+            )
         val normalized =
             try {
                 ParticipantName.normalize(value)
@@ -245,7 +250,12 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
             synchronized(registrationStateLock) {
                 if (generation != registrationGeneration) return staleCall()
                 if (disposed)
-                    return CallResult.Failure(CallFailure(FailureKind.DISPOSED, "Client disposed."))
+                    return CallResult.Failure(
+                        CallFailure(
+                            FailureKind.DISPOSED,
+                            context.getString(R.string.ds_sdk_client_has_been_disposed),
+                        ),
+                    )
                 participantName = normalized
                 persistParticipantName()
                 if (isActivated && state.value.ready)
@@ -256,7 +266,10 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
         } catch (cancelled: CancellationException) {
             if (cancelled !is TimeoutCancellationException) throw cancelled
             CallResult.Failure(
-                CallFailure(FailureKind.UNAVAILABLE, "Name update timed out; retry."),
+                CallFailure(
+                    FailureKind.UNAVAILABLE,
+                    context.getString(R.string.ds_sdk_name_timeout),
+                ),
             )
         } catch (error: Exception) {
             CallResult.Failure(error.callFailure(context.resources))
@@ -275,23 +288,16 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
         synchronized(registrationStateLock) {
             if (generation != registrationGeneration) return staleCall()
             if (disposed)
-                return CallResult.Failure(CallFailure(FailureKind.DISPOSED, "Client disposed."))
+                return CallResult.Failure(
+                    CallFailure(
+                        FailureKind.DISPOSED,
+                        context.getString(R.string.ds_sdk_client_has_been_disposed),
+                    ),
+                )
             _registration.value = RegistrationState(RegistrationPhase.Activating)
         }
-        if (activation.getBoolean("cleanup", false)) {
-            try {
-                withTimeout(6_000) { configuration.provider.admission.revoke() }
-            } catch (cancelled: CancellationException) {
-                if (cancelled !is TimeoutCancellationException) throw cancelled
-                return pendingCleanup()
-            } catch (_: Exception) {
-                return pendingCleanup()
-            }
-            synchronized(registrationStateLock) {
-                if (generation != registrationGeneration) return staleCall()
-                activation.edit().putBoolean("cleanup", false).commit()
-            }
-        }
+        val cleanup = completeLogoutLocked(generation)
+        if (cleanup is CallResult.Failure) return cleanup
         if (generation != registrationGeneration) return staleCall()
         uiRepository.updateParticipantName(participantName, publish = false)
         synchronized(registrationStateLock) {
@@ -310,17 +316,22 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                     state.value.failure,
                 )
         }
-        if (isActivated && state.value.ready)
-            activation.getString("push-token", null)?.let { updatePushToken(it) }
+        if (isActivated && state.value.ready) replayPushToken()
         return result
     }
 
-    private fun pendingCleanup(): CallResult.Failure {
-        val failure =
-            CallFailure(FailureKind.UNAVAILABLE, "Registration cleanup is pending connectivity.")
-        _registration.value = RegistrationState(RegistrationPhase.CleanupPending, failure = failure)
-        return CallResult.Failure(failure)
-    }
+    private fun pendingCleanup(generation: Long): CallResult.Failure =
+        synchronized(registrationStateLock) {
+            if (generation != registrationGeneration) return staleCall()
+            val failure =
+                CallFailure(
+                    FailureKind.UNAVAILABLE,
+                    context.getString(R.string.ds_sdk_cleanup_pending),
+                )
+            _registration.value =
+                RegistrationState(RegistrationPhase.CleanupPending, failure = failure)
+            return CallResult.Failure(failure)
+        }
 
     /**
      * Logout immediately clears the local display name and disables calling. Remote registration
@@ -328,71 +339,95 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
      * host must also remove its own authenticated user/device directory association.
      */
     suspend fun deactivate(): CallResult {
-        synchronized(registrationStateLock) {
-            if (disposed)
-                return CallResult.Failure(CallFailure(FailureKind.DISPOSED, "Client disposed."))
-            registrationGeneration++
-            registeredPushToken = null
-            participantName = null
-            activation
-                .edit()
-                .putBoolean("active", false)
-                .putBoolean("cleanup", true)
-                .putBoolean("participant-name-set", true)
-                .remove("participant-name")
-                .commit()
-            _registration.value = RegistrationState(RegistrationPhase.CleanupPending)
-        }
-        com.epiccrown.directstream.incoming.IncomingCallNotifications.cancel(context)
-        uiRepository.suspendRegistration()
-        return registrationCommands.withLock {
-            try {
-                withTimeout(6_000) { configuration.provider.admission.revoke() }
-                activation.edit().putBoolean("cleanup", false).commit()
-                _registration.value = RegistrationState()
-                CallResult.Success
-            } catch (cancelled: CancellationException) {
-                if (cancelled !is TimeoutCancellationException) throw cancelled
-                pendingCleanup()
-            } catch (_: Exception) {
-                pendingCleanup()
+        val generation =
+            synchronized(registrationStateLock) {
+                if (disposed)
+                    return CallResult.Failure(
+                        CallFailure(
+                            FailureKind.DISPOSED,
+                            context.getString(R.string.ds_sdk_client_has_been_disposed),
+                        ),
+                    )
+                registrationGeneration++
+                registeredPushToken = null
+                participantName = null
+                activation
+                    .edit()
+                    .putBoolean("active", false)
+                    .putBoolean("cleanup", true)
+                    .putBoolean("participant-name-set", true)
+                    .remove("participant-name")
+                    .commit()
+                _registration.value = RegistrationState(RegistrationPhase.CleanupPending)
+                _setup.update {
+                    it.copy(
+                        initialization = InitializationStatus.NOT_INITIALIZED,
+                        push =
+                            if (activation.contains("push-token")) PushReadiness.Queued
+                            else PushReadiness.MissingToken,
+                    )
+                }
+                registrationGeneration
             }
+        com.epiccrown.directstream.incoming.IncomingCallNotifications.cancel(context)
+        return withContext(NonCancellable) {
+            registrationCommands.withLock { completeLogoutLocked(generation) }
         }
     }
 
-    /** Reconcile a previous logout without discarding a later login's staged display name. */
     private suspend fun retryRegistrationCleanup(): CallResult {
         val generation = registrationGeneration
-        return registrationCommands.withLock {
-            if (generation != registrationGeneration) return@withLock staleCall()
-            if (!activation.getBoolean("cleanup", false)) return@withLock CallResult.Success
-            try {
-                withTimeout(6_000) { configuration.provider.admission.revoke() }
-                synchronized(registrationStateLock) {
-                    if (generation != registrationGeneration) return@withLock staleCall()
-                    activation.edit().putBoolean("cleanup", false).commit()
-                    _registration.value = RegistrationState()
-                    CallResult.Success
-                }
-            } catch (cancelled: CancellationException) {
-                if (cancelled !is TimeoutCancellationException) throw cancelled
-                pendingCleanup()
-            } catch (_: Exception) {
-                pendingCleanup()
-            }
+        return registrationCommands.withLock { completeLogoutLocked(generation) }
+    }
+
+    // Activation can reach the lock first. Whoever owns it drains the same pending logout once.
+    private suspend fun completeLogoutLocked(generation: Long): CallResult {
+        if (generation != registrationGeneration) return staleCall()
+        if (!activation.getBoolean("cleanup", false)) return CallResult.Success
+        withContext(NonCancellable) {
+            commands.withLock { uiRepository.suspendRegistration() }
         }
+        try {
+            pushCommands.withLock {
+                if (generation != registrationGeneration) return staleCall()
+                withTimeout(6_000) { configuration.provider.admission.revoke() }
+            }
+        } catch (cancelled: CancellationException) {
+            if (cancelled !is TimeoutCancellationException) throw cancelled
+            return pendingCleanup(generation)
+        } catch (_: Exception) {
+            return pendingCleanup(generation)
+        }
+        synchronized(registrationStateLock) {
+            if (generation != registrationGeneration) return staleCall()
+            activation.edit().putBoolean("cleanup", false).commit()
+            _registration.value = RegistrationState()
+        }
+        return CallResult.Success
     }
 
     /** Request a connection after activation; media starts only after the peer accepts. */
     suspend fun startCall(code: String, mode: CallMode, microphone: Boolean = false): CallResult {
         if (!isActivated)
             return CallResult.Failure(
-                CallFailure(FailureKind.UNAVAILABLE, "Activate calling first."),
+                CallFailure(
+                    FailureKind.UNAVAILABLE,
+                    context.getString(R.string.ds_sdk_activate_first),
+                ),
             )
         return execute(CallCommand.Request(code, microphone, mode))
     }
 
-    private fun matches(id: String) = state.value.latestAttempt?.requestId == id
+    private fun CallSnapshot.controlId(): String? =
+        when (val current = session) {
+            is StreamSessionState.IncomingRequest -> current.request.requestId
+            is StreamSessionState.AwaitingApproval -> current.request.requestId
+            StreamSessionState.Idle,
+            is StreamSessionState.Failed -> null
+            else -> latestAttempt?.requestId
+        }
+
+    private fun matches(id: String) = state.value.controlId() == id
 
     /** Accept the displayed incoming request; observe [callState] for media connection progress. */
     suspend fun accept(callId: String, microphone: Boolean = false): CallResult =
@@ -417,7 +452,13 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
 
     /** Clear a terminal outcome without affecting an ongoing call or pending request. */
     suspend fun dismissOutcome(): CallResult = commands.withLock {
-        if (disposed) CallResult.Failure(CallFailure(FailureKind.DISPOSED, "Client disposed."))
+        if (disposed)
+            CallResult.Failure(
+                CallFailure(
+                    FailureKind.DISPOSED,
+                    context.getString(R.string.ds_sdk_client_has_been_disposed),
+                ),
+            )
         else {
             uiRepository.dismissOutcome()
             CallResult.Success
@@ -426,13 +467,15 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
 
     suspend fun ownershipProof(): ValueResult<DeviceOwnershipProof> {
         if (!isActivated)
-            return ValueResult.Failure(CallFailure(FailureKind.UNAVAILABLE, "Calling is inactive."))
+            return ValueResult.Failure(
+                CallFailure(FailureKind.UNAVAILABLE, context.getString(R.string.ds_sdk_inactive)),
+            )
         return try {
             ValueResult.Success(configuration.provider.identity.ownershipProof())
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            ValueResult.Failure(error.callFailure())
+            ValueResult.Failure(error.callFailure(context.resources))
         }
     }
 
@@ -440,7 +483,10 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
     suspend fun reviewIncoming(requestId: String): CallResult {
         if (!requestId.matches(Regex("[a-zA-Z0-9_-]{16,100}")))
             return CallResult.Failure(
-                CallFailure(FailureKind.INVALID_INPUT, "Invalid request identifier."),
+                CallFailure(
+                    FailureKind.INVALID_INPUT,
+                    context.getString(R.string.ds_sdk_invalid_request),
+                ),
             )
         return execute(CallCommand.ReviewIncoming(requestId))
     }
@@ -457,7 +503,10 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
     suspend fun flipCamera(callId: String): CallResult =
         if (state.value.mode == CallMode.Audio)
             CallResult.Failure(
-                CallFailure(FailureKind.INVALID_INPUT, "Audio calls have no camera."),
+                CallFailure(
+                    FailureKind.INVALID_INPUT,
+                    context.getString(R.string.ds_sdk_no_camera),
+                ),
             )
         else executeBound(CallCommand.FlipCamera, callId)
 
@@ -468,51 +517,83 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
         executeBound(CallCommand.SwitchCodecs(preferences), callId)
 
     private fun staleCall() =
-        CallResult.Failure(CallFailure(FailureKind.EXPIRED, "Call is no longer current."))
+        CallResult.Failure(
+            CallFailure(FailureKind.EXPIRED, context.getString(R.string.ds_sdk_stale_call)),
+        )
 
     /** Host forwarding can precede activation; queued tokens are sent only after activation. */
     suspend fun updatePushToken(token: String): PushTokenResult = pushCommands.withLock {
         updatePushTokenInternal(token)
     }
 
+    private suspend fun replayPushToken() = pushCommands.withLock {
+        activation.getString("push-token", null)?.let { updatePushTokenInternal(it) }
+    }
+
     private suspend fun updatePushTokenInternal(token: String): PushTokenResult {
         if (disposed)
-            return PushTokenResult.Failure(CallFailure(FailureKind.DISPOSED, "Client disposed."))
+            return PushTokenResult.Failure(
+                CallFailure(
+                    FailureKind.DISPOSED,
+                    context.getString(R.string.ds_sdk_client_has_been_disposed),
+                ),
+            )
         if (token.length !in 20..4096)
             return PushTokenResult.Failure(
-                CallFailure(FailureKind.INVALID_INPUT, "Invalid push token."),
+                CallFailure(
+                    FailureKind.INVALID_INPUT,
+                    context.getString(R.string.ds_sdk_invalid_token),
+                ),
             )
         if (configuration.provider.push == null) {
             _setup.update { it.copy(push = PushReadiness.Unavailable) }
             return PushTokenResult.Failure(
-                CallFailure(FailureKind.CONFIGURATION, "Push is not configured."),
+                CallFailure(
+                    FailureKind.CONFIGURATION,
+                    context.getString(R.string.ds_sdk_push_unavailable),
+                ),
             )
         }
         activation.edit().putString("push-token", token).commit()
-        if (!isActivated || !state.value.ready) {
-            _setup.update { it.copy(push = PushReadiness.Queued) }
-            return PushTokenResult.Queued
-        }
-        if (registeredPushToken == token) return PushTokenResult.Registered
-        return try {
-            withTimeout(6_000) { configuration.provider.push!!.registerToken(token) }
-            if (!isActivated) {
-                scope.launch { deactivate() }
-                return PushTokenResult.Queued
+        val generation =
+            synchronized(registrationStateLock) {
+                if (!isActivated || !state.value.ready) {
+                    _setup.update { it.copy(push = PushReadiness.Queued) }
+                    return PushTokenResult.Queued
+                }
+                if (registeredPushToken == token) return PushTokenResult.Registered
+                registeredPushToken = null
+                _setup.update { it.copy(push = PushReadiness.Queued) }
+                registrationGeneration
             }
-            registeredPushToken = token
-            _setup.update { it.copy(push = PushReadiness.Registered) }
-            PushTokenResult.Registered
-        } catch (timeout: TimeoutCancellationException) {
-            _setup.update { it.copy(push = PushReadiness.Failed) }
-            PushTokenResult.Failure(
-                CallFailure(FailureKind.UNAVAILABLE, "Push registration timed out."),
-            )
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            _setup.update { it.copy(push = PushReadiness.Failed) }
-            PushTokenResult.Failure(error.callFailure())
+        val result =
+            try {
+                withTimeout(6_000) { configuration.provider.push!!.registerToken(token) }
+                PushTokenResult.Registered
+            } catch (timeout: TimeoutCancellationException) {
+                PushTokenResult.Failure(
+                    CallFailure(
+                        FailureKind.UNAVAILABLE,
+                        context.getString(R.string.ds_sdk_push_timeout),
+                    ),
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                PushTokenResult.Failure(error.callFailure(context.resources))
+            }
+        return synchronized(registrationStateLock) {
+            if (disposed || generation != registrationGeneration || !isActivated)
+                return PushTokenResult.Queued
+            if (result == PushTokenResult.Registered) registeredPushToken = token
+            _setup.update {
+                it.copy(
+                    push =
+                        if (result == PushTokenResult.Registered) PushReadiness.Registered
+                        else PushReadiness.Failed,
+                )
+            }
+            result
         }
     }
 
@@ -529,12 +610,15 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
             else PushHandlingResult.Stale
         } catch (timeout: TimeoutCancellationException) {
             PushHandlingResult.RetryableFailure(
-                CallFailure(FailureKind.UNAVAILABLE, "Incoming validation timed out."),
+                CallFailure(
+                    FailureKind.UNAVAILABLE,
+                    context.getString(R.string.ds_sdk_validation_timeout),
+                ),
             )
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
-            PushHandlingResult.RetryableFailure(error.callFailure())
+            PushHandlingResult.RetryableFailure(error.callFailure(context.resources))
         }
     }
 
@@ -612,13 +696,11 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                             _registration.value =
                                 RegistrationState(RegistrationPhase.Active, state.value.device)
                             scope.launch {
-                                activation.getString("push-token", null)?.let {
-                                    updatePushToken(it)
-                                }
+                                replayPushToken()
                             }
                         }
                     }
-                    if (ready)
+                    if (ready && isActivated && state.value.ready)
                         _setup.update { it.copy(initialization = InitializationStatus.READY) }
                 }
         }
@@ -689,7 +771,10 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                     !isActivated
             )
                 return@withLock CallResult.Failure(
-                    CallFailure(FailureKind.UNAVAILABLE, "Calling is inactive."),
+                    CallFailure(
+                        FailureKind.UNAVAILABLE,
+                        context.getString(R.string.ds_sdk_inactive),
+                    ),
                 )
             val validation = configuration.provider.validate()
             val needsConfiguration =
@@ -716,7 +801,10 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                 if (command is CallCommand.Request) {
                     val code = DeviceCode.normalize(command.code)
                     if (state.value.device?.supportedCallModes?.contains(command.mode) == false)
-                        throw BackendException(501, "Call mode is unsupported by this service.")
+                        throw BackendException(
+                            501,
+                            context.getString(R.string.ds_sdk_unsupported_mode),
+                        )
                     require(code != state.value.device?.code) {
                         context.getString(R.string.ds_sdk_self_calls_are_not_allowed)
                     }
@@ -783,25 +871,32 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                 when (command) {
                     is CallCommand.SetNextCallCodecs ->
                         uiRepository.setNextCallCodecs(command.preferences)
-                    is CallCommand.SwitchCodecs -> uiRepository.switchCodecs(command.preferences)
+                    is CallCommand.SwitchCodecs ->
+                        uiRepository.switchCodecs(command.preferences, expectedCallId)
                     CallCommand.Register -> uiRepository.initialize()
                     CallCommand.ResetCode -> uiRepository.resetCode()
-                    is CallCommand.Request -> {
-                        uiRepository.configureMode(command.mode)
-                        uiRepository.configureMicrophone(command.microphone)
-                        uiRepository.requestConnection(command.code)
-                    }
-                    is CallCommand.Accept -> {
-                        uiRepository.configureMicrophone(command.microphone)
-                        uiRepository.approveConnection()
-                    }
-                    CallCommand.Decline -> uiRepository.rejectRequest(requestAtDispatch)
-                    CallCommand.Cancel -> uiRepository.cancelRequest(requestAtDispatch)
-                    CallCommand.Hangup -> uiRepository.disconnect()
-                    is CallCommand.Mute -> uiRepository.setMuted(command.muted)
-                    CallCommand.FlipCamera -> uiRepository.switchCamera()
-                    is CallCommand.AudioOutput -> uiRepository.selectAudioOutput(command.id)
-                    CallCommand.RefreshAudioOutputs -> uiRepository.refreshAudioOutputs()
+                    is CallCommand.Request ->
+                        uiRepository.requestConnection(
+                            command.code,
+                            command.mode,
+                            command.microphone,
+                        )
+                    is CallCommand.Accept ->
+                        uiRepository.approveConnection(
+                            expectedCallId ?: requestAtDispatch,
+                            command.microphone,
+                        )
+                    CallCommand.Decline ->
+                        uiRepository.rejectRequest(expectedCallId ?: requestAtDispatch)
+                    CallCommand.Cancel ->
+                        uiRepository.cancelRequest(expectedCallId ?: requestAtDispatch)
+                    CallCommand.Hangup -> uiRepository.disconnect(expectedCallId)
+                    is CallCommand.Mute -> uiRepository.setMuted(command.muted, expectedCallId)
+                    CallCommand.FlipCamera -> uiRepository.switchCamera(expectedCallId)
+                    is CallCommand.AudioOutput ->
+                        uiRepository.selectAudioOutput(command.id, expectedCallId)
+                    CallCommand.RefreshAudioOutputs ->
+                        uiRepository.refreshAudioOutputs(expectedCallId)
                     is CallCommand.ReviewIncoming ->
                         uiRepository.reviewNotification(command.requestId)
                 }
@@ -814,6 +909,15 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                         )
                     }
                 state.value.failure?.let { fail(it) } ?: CallResult.Success
+            } catch (_: com.epiccrown.directstream.internal.session.CancellationPendingException) {
+                fail(
+                    CallFailure(
+                        FailureKind.UNAVAILABLE,
+                        context.getString(R.string.ds_cancellation_pending),
+                    ),
+                )
+            } catch (_: com.epiccrown.directstream.internal.session.StaleCallException) {
+                staleCall()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
@@ -838,7 +942,9 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
      */
     suspend fun regenerateCode(): CallResult =
         if (!isActivated)
-            CallResult.Failure(CallFailure(FailureKind.UNAVAILABLE, "Calling is inactive."))
+            CallResult.Failure(
+                CallFailure(FailureKind.UNAVAILABLE, context.getString(R.string.ds_sdk_inactive)),
+            )
         else execute(CallCommand.ResetCode)
 
     private var alertHostVisible = false
@@ -876,7 +982,7 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                 }
                 if (activation.getBoolean("cleanup", false)) retryRegistrationCleanup()
                 else if (isActivated && _setup.value.push != PushReadiness.Registered)
-                    activation.getString("push-token", null)?.let { updatePushToken(it) }
+                    replayPushToken()
             }
     }
 
@@ -888,26 +994,21 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
         if (!disposed) uiRepository.configureMicrophone(allowed)
     }
 
-    suspend fun refreshPushToken(token: String): CallResult = commands.withLock {
+    suspend fun refreshPushToken(token: String): CallResult = pushCommands.withLock {
         if (!isActivated)
             return@withLock CallResult.Failure(
-                CallFailure(FailureKind.UNAVAILABLE, "Calling is inactive."),
+                CallFailure(FailureKind.UNAVAILABLE, context.getString(R.string.ds_sdk_inactive)),
             )
-        if (disposed)
-            return@withLock fail(
-                CallFailure(
-                    FailureKind.DISPOSED,
-                    context.getString(R.string.ds_sdk_client_has_been_disposed),
-                ),
-            )
-        try {
-            (configuration.provider.push ?: throw BackendException(501, "Push is not configured."))
-                .registerToken(token)
-            CallResult.Success
-        } catch (cancelled: CancellationException) {
-            throw cancelled
-        } catch (error: Exception) {
-            fail(error.callFailure(context.resources))
+        when (val result = updatePushTokenInternal(token)) {
+            PushTokenResult.Registered -> CallResult.Success
+            PushTokenResult.Queued ->
+                CallResult.Failure(
+                    CallFailure(
+                        FailureKind.UNAVAILABLE,
+                        context.getString(R.string.ds_push_queued),
+                    ),
+                )
+            is PushTokenResult.Failure -> result.failure.let(::fail)
         }
     }
 

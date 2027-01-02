@@ -1,6 +1,6 @@
 # SDK architecture and provider contracts
 
-DirectStream SDK 1.0.0 has five publishable modules. SDK code uses `com.epiccrown.directstream`; the showcase retains its application ID. No artifact depends on an unpublished implementation project.
+DirectStream SDK has five publishable modules. SDK code uses `com.epiccrown.directstream`. The showcase retains its own application ID. See the [API wiki](wiki/Home.md) for method descriptions and the [Firebase guide](wiki/Firebase.md) for service and token ownership.
 
 | Module       | Owns                                                                                                    | Dependencies                                 |
 | ------------ | ------------------------------------------------------------------------------------------------------- | -------------------------------------------- |

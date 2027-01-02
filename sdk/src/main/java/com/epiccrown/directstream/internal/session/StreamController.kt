@@ -31,9 +31,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,10 +50,15 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 
 /** Process-owned session; ViewModels only dispatch intents and observe state. */
+internal class CancellationPendingException(cause: Throwable) : Exception(cause)
+
+internal class StaleCallException : Exception()
+
 class StreamController(
     private val context: Context,
     private val provider: CallProvider,
@@ -85,6 +92,8 @@ class StreamController(
     private var reconciliation: Job? = null
     private val failedEventStreams = mutableSetOf<String>()
     private val terminalRequests = linkedSetOf<String>()
+    private val pendingCancellations =
+        prefs.getStringSet("pending-cancellations", null).orEmpty().toMutableSet()
     private val discardedRequests = mutableMapOf<String, PairingRequest>()
 
     private fun retireRequest(id: String) {
@@ -114,7 +123,7 @@ class StreamController(
     private var microphoneAllowed = false
     private var codecNegotiator: CodecNegotiator? = null
     private var callCodecs = initialCodecs
-    private var callScreenVisible = true
+    @Volatile private var callScreenVisible = true
     private var established = false
     @Volatile private var ending = false
 
@@ -211,8 +220,10 @@ class StreamController(
         }
     }
 
-    override suspend fun switchCodecs(preferences: CallCodecPreferences) =
+    override suspend fun switchCodecs(preferences: CallCodecPreferences, expectedId: String?) =
         kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+            if (expectedId != null && (attempt?.requestId != expectedId || ending))
+                throw StaleCallException()
             if (!established) throw CodecException(CodecFailureReason.NO_ACTIVE_CALL)
             (codecNegotiator ?: throw CodecException(CodecFailureReason.NO_ACTIVE_CALL)).request(
                 preferences,
@@ -233,14 +244,14 @@ class StreamController(
         codecNegotiator?.restartIce() ?: rtc.restartIce()
     }
 
-    private suspend fun rememberRequest(request: PairingRequest, track: Boolean = true) {
-        if (track) configureMode(request.mode)
+    private suspend fun rememberRequest(request: PairingRequest) {
+        configureMode(request.mode)
         if (request.status in listOf("rejected", "cancelled", "expired"))
             retireRequest(request.requestId)
         val code =
             request.peerCode?.let { runCatching { DeviceCode.normalize(it) }.getOrNull() }
-                ?: if (track && request.role == Role.RECEIVER) attempt?.code else null
-        val current = attempt?.takeIf { track && it.requestId == request.requestId }
+                ?: if (request.role == Role.RECEIVER) attempt?.code else null
+        val current = attempt?.takeIf { it.requestId == request.requestId }
         val outcome =
             when (request.status) {
                 "approved" ->
@@ -262,11 +273,10 @@ class StreamController(
                 current?.peerUid,
                 request.peerName,
             )
-        if (track) {
-            attempt = event
-            _state.update { it.copy(peerDisplayName = request.peerName, peerCode = code) }
+        attempt = event
+        _state.update {
+            it.copy(peerDisplayName = request.peerName, peerCode = code, latestAttempt = event)
         }
-        saveAttempt(event)
     }
 
     private suspend fun saveAttempt(event: CallAttempt) {
@@ -278,12 +288,22 @@ class StreamController(
         attempt?.let { saveAttempt(it) }
     }
 
-    private suspend fun action(operation: String, block: suspend () -> Unit) = mutex.withLock {
+    private suspend fun action(
+        operation: String,
+        expectedId: String? = null,
+        block: suspend () -> Unit,
+    ) = mutex.withLock {
+        if (expectedId != null && (attempt?.requestId != expectedId || roomId == null || ending))
+            throw StaleCallException()
         Timber.tag("StreamSession").d("Starting %s", operation)
         _state.update { it.copy(busy = true, error = null, failure = null) }
         try {
             block()
             Timber.tag("StreamSession").d("Completed %s", operation)
+        } catch (pending: CancellationPendingException) {
+            throw pending
+        } catch (stale: StaleCallException) {
+            throw stale
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
@@ -347,6 +367,7 @@ class StreamController(
                 }
                 prefs.edit().remove("room").apply()
             }
+            reconcileCancellations()
             prefs.getString("pending-request", null)?.let { id ->
                 try {
                     val request = api.status(id, 3)
@@ -396,7 +417,11 @@ class StreamController(
             }
         }
 
-    override suspend fun requestConnection(code: String) =
+    override suspend fun requestConnection(
+        code: String,
+        mode: com.epiccrown.directstream.api.CallMode,
+        microphone: Boolean,
+    ) =
         action("Request connection") {
             check(
                 roomId == null &&
@@ -419,7 +444,9 @@ class StreamController(
                 )
             }
             snapshotCodecs()
-            if (retryCode != normalized) {
+            configureMode(mode)
+            configureMicrophone(microphone)
+            if (retryCode != normalized || retryRequestId in pendingCancellations) {
                 retryCode = normalized
                 retryRequestId = UUID.randomUUID().toString()
             }
@@ -471,7 +498,7 @@ class StreamController(
             }
         }
 
-    override suspend fun approveConnection() =
+    override suspend fun approveConnection(expectedId: String?, microphone: Boolean) =
         action("Approve connection") {
             check(visible) {
                 context.getString(
@@ -486,6 +513,8 @@ class StreamController(
                             com.epiccrown.directstream.R.string.ds_session_no_incoming_request,
                         ),
                     )
+            if (expectedId != null && request.requestId != expectedId) throw StaleCallException()
+            configureMicrophone(microphone)
             configureMode(request.mode)
             snapshotCodecs()
             rememberRequest(request)
@@ -506,10 +535,7 @@ class StreamController(
                 if (prefs.getString("room", null) == id) {
                     roomId = id
                     failSession(
-                        error.message
-                            ?: context.getString(
-                                com.epiccrown.directstream.R.string.ds_session_could_not_start_call,
-                            ),
+                        error.callFailure(context.resources).message,
                     )
                 }
                 throw error
@@ -521,24 +547,19 @@ class StreamController(
     override suspend fun rejectRequest(requestId: String?) {
         val requested = (_state.value.session as? StreamSessionState.IncomingRequest)?.request
         action("Reject connection") {
+            if (requestId != null && attempt?.requestId != requestId) throw StaleCallException()
             if (
                 (requestId ?: requested?.requestId) != null &&
                     roomId != null &&
                     attempt?.requestId == (requestId ?: requested?.requestId)
             ) {
-                rtc.sendHangup()
-                finishCall(
-                    context.getString(
-                        com.epiccrown.directstream.R.string.ds_session_call_cancelled,
-                    ),
-                )
+                cancelApprovedRoom()
                 return@action
             }
             val request =
-                requested
-                    ?: (_state.value.session as? StreamSessionState.IncomingRequest)?.request
+                (_state.value.session as? StreamSessionState.IncomingRequest)?.request
                     ?: return@action
-            if (requestId != null && request.requestId != requestId) return@action
+            if (requestId != null && request.requestId != requestId) throw StaleCallException()
             retireRequest(request.requestId)
             discardedRequests[request.requestId] = request
             try {
@@ -566,56 +587,98 @@ class StreamController(
         val requested = (_state.value.session as? StreamSessionState.AwaitingApproval)?.request
         val expectedId = requestId ?: requested?.requestId ?: retryRequestId
         action("Cancel connection") {
+            if (requestId != null && attempt?.requestId != requestId) throw StaleCallException()
             // Preserve the cancellation intent while an approval/status operation owns the mutex.
             if (expectedId != null && roomId != null && attempt?.requestId == expectedId) {
-                rtc.sendHangup()
-                finishCall(
-                    context.getString(
-                        com.epiccrown.directstream.R.string.ds_session_call_cancelled,
-                    ),
-                )
+                cancelApprovedRoom()
                 return@action
             }
             val request =
-                requested
-                    ?: (_state.value.session as? StreamSessionState.AwaitingApproval)?.request
+                (_state.value.session as? StreamSessionState.AwaitingApproval)?.request
                     ?: return@action
-            if (expectedId != null && request.requestId != expectedId) return@action
+            if (expectedId != null && request.requestId != expectedId) throw StaleCallException()
             retireRequest(request.requestId)
-            discardedRequests[request.requestId] = request
+            var confirmed = false
             try {
                 cancelRequestSafely(request)
-                discardedRequests.remove(request.requestId)
+                confirmed = true
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                throw CancellationPendingException(error)
             } finally {
-                rememberRequest(request.copy(status = "cancelled"))
+                rememberOutcome(if (confirmed) CallOutcome.CANCELLED else CallOutcome.FAILED)
                 retryCode = null
                 retryRequestId = null
                 _state.update {
                     it.copy(
                         session = StreamSessionState.Idle,
                         outcome =
-                            context.getString(
-                                com.epiccrown.directstream.R.string.ds_session_call_cancelled,
-                            ),
+                            if (confirmed) context.getString(R.string.ds_session_call_cancelled)
+                            else null,
                     )
                 }
+                if (!confirmed) reconcileOnEvent()
             }
         }
-        if (discardedRequests.isNotEmpty()) reconcileOnEvent()
     }
+
+    private suspend fun cancelApprovedRoom() =
+        withContext(NonCancellable) {
+            val id = checkNotNull(roomId)
+            val requestId = checkNotNull(attempt).requestId
+            rtc.sendHangup()
+            finishCall(context.getString(R.string.ds_session_call_cancelled))
+            if (prefs.getString("room", null) == id) {
+                pendingCancellations.add(requestId)
+                saveCancellations()
+                _state.update { it.copy(outcome = null) }
+                reconcileOnEvent()
+                throw CancellationPendingException(java.io.IOException("Room closure unconfirmed"))
+            }
+        }
 
     override fun configureMicrophone(allowed: Boolean) {
         microphoneAllowed = allowed
     }
 
     private suspend fun cancelRequestSafely(request: PairingRequest) {
+        val id = request.requestId
+        pendingCancellations.add(id)
+        saveCancellations()
+        resolveCancellation(id)
+    }
+
+    private fun saveCancellations() {
+        prefs.edit().putStringSet("pending-cancellations", pendingCancellations.toSet()).apply()
+    }
+
+    private suspend fun reconcileCancellations() {
+        for (id in pendingCancellations.toList()) resolveCancellation(id)
+    }
+
+    private suspend fun resolveCancellation(id: String) {
         try {
-            api.cancel(request.requestId)
+            try {
+                api.cancel(id)
+            } catch (conflict: BackendException) {
+                if (conflict.status !in listOf(404, 409, 410)) throw conflict
+                val latest = api.status(id)
+                when (latest.status) {
+                    "approved" ->
+                        api.end(latest.roomId ?: throw java.io.IOException("Missing room"))
+                    "cancelled",
+                    "rejected",
+                    "expired",
+                    "ended" -> Unit
+                    else -> throw java.io.IOException("Cancellation still pending")
+                }
+            }
         } catch (error: BackendException) {
-            if (error.status !in listOf(404, 409, 410)) throw error
-            val latest = runCatching { api.status(request.requestId) }.getOrNull()
-            if (latest?.status == "approved") latest.roomId?.let { api.end(it) }
+            if (error.status !in listOf(404, 410)) throw error
         }
+        pendingCancellations.remove(id)
+        saveCancellations()
     }
 
     private fun videoVisible(): Boolean =
@@ -639,44 +702,52 @@ class StreamController(
         scope.launch {
             if (established && roomId != null) updateVideoVisibility()
             else if (!this@StreamController.visible) {
-                if (roomId != null || starting) disconnect() else cancelConnection()
+                val id = roomId
+                if (id != null)
+                    launchForRoom(id) {
+                        if (!this@StreamController.visible && !established) hangUpLocked()
+                    }
+                else cancelConnection()
             }
         }
     }
 
     private suspend fun updateVideoVisibility() {
+        val id = roomId ?: return
         try {
-            rtc.setVideoPaused(!videoVisible())
+            rtc.updateVideoVisibility()
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (error: Exception) {
             Timber.tag("StreamSession")
                 .w("Camera visibility update failed (%s)", error.javaClass.simpleName)
-            failSession(
-                context.getString(
-                    com.epiccrown.directstream.R.string
-                        .ds_session_camera_unavailable_or_permission_changed_start_a_new,
-                ),
-            )
+            launchForRoom(id) {
+                failSession(
+                    context.getString(
+                        R.string.ds_session_camera_unavailable_or_permission_changed_start_a_new,
+                    ),
+                )
+            }
         }
     }
 
     override fun setCallScreenVisible(visible: Boolean) {
         callScreenVisible = visible
-        scope.launch { if (established && roomId != null) updateVideoVisibility() }
+        scope.launch { if (roomId != null) updateVideoVisibility() }
     }
 
-    override suspend fun setMuted(muted: Boolean) =
-        action("Set microphone mute") { rtc.setMuted(muted) }
+    override suspend fun setMuted(muted: Boolean, expectedId: String?) =
+        action("Set microphone mute", expectedId) { rtc.setMuted(muted) }
 
-    override suspend fun selectAudioOutput(id: Int) =
-        action("Select audio output") { rtc.selectAudioOutput(id) }
+    override suspend fun selectAudioOutput(id: Int, expectedId: String?) =
+        action("Select audio output", expectedId) { rtc.selectAudioOutput(id) }
 
-    override suspend fun refreshAudioOutputs() =
-        action("Refresh audio outputs") { rtc.refreshAudioOutputs() }
+    override suspend fun refreshAudioOutputs(expectedId: String?) =
+        action("Refresh audio outputs", expectedId) { rtc.refreshAudioOutputs() }
 
     override fun onCallServiceStopped() {
-        scope.launch {
+        val id = roomId ?: return
+        launchForRoom(id) {
             finishCall(
                 context.getString(
                     com.epiccrown.directstream.R.string.ds_session_call_service_stopped,
@@ -703,21 +774,15 @@ class StreamController(
                         .ds_session_this_call_request_is_no_longer_available,
                 )
             }
-            // Record an authorized missed/terminal notification without reopening it or replacing
-            // the live attempt.
-            rememberRequest(
-                if (request.status == "pending" && request.expiresAt <= System.currentTimeMillis())
-                    request.copy(status = "expired")
-                else request,
-                track = false,
-            )
             check(request.status == "pending" && request.expiresAt > System.currentTimeMillis()) {
                 context.getString(
                     com.epiccrown.directstream.R.string
                         .ds_session_this_call_request_is_no_longer_available,
                 )
             }
-            check(roomId == null) {
+            check(
+                roomId == null && currentRequest()?.requestId.let { it == null || it == requestId },
+            ) {
                 context.getString(
                     com.epiccrown.directstream.R.string.ds_session_finish_your_current_call_first,
                 )
@@ -966,12 +1031,16 @@ class StreamController(
 
     /** One-shot reconciliation after resume/network restoration; no successful-operation timer. */
     private fun reconcileOnEvent() {
-        if (!visible || !initialized || reconciliation?.isActive == true) return
+        if (
+            !initializationRequested || !visible || !initialized || reconciliation?.isActive == true
+        )
+            return
         reconciliation =
             scope.launch(start = CoroutineStart.LAZY) {
                 admissionEvents("Admission reconciliation") {
                     mutex.withLock {
                         if (!visible) return@withLock
+                        reconcileCancellations()
                         for ((id, discarded) in discardedRequests.toMap()) {
                             val latest =
                                 try {
@@ -1093,11 +1162,7 @@ class StreamController(
                         if (prefs.getString("room", null) == id) {
                             roomId = id
                             failSession(
-                                error.message
-                                    ?: context.getString(
-                                        com.epiccrown.directstream.R.string
-                                            .ds_session_connection_failed,
-                                    ),
+                                error.callFailure(context.resources).message,
                             )
                         }
                     }
@@ -1133,6 +1198,15 @@ class StreamController(
                             },
                     )
                 }
+            }
+        }
+    }
+
+    // Session callbacks outlive their producer during shutdown. Recheck ownership after admission.
+    private fun launchForRoom(id: String, block: suspend () -> Unit) {
+        scope.launch {
+            mutex.withLock {
+                if (roomId == id && !ending) block()
             }
         }
     }
@@ -1217,8 +1291,8 @@ class StreamController(
                         if (error is CancellationException) throw error
                         Timber.tag("StreamSession")
                             .w("Session operation failed (%s)", error.javaClass.simpleName)
-                        scope.launch {
-                            if (roomId != id || ending) return@launch
+                        launchForRoom(id) {
+                            if (roomId != id || ending) return@launchForRoom
                             if (error is BackendException && error.status in listOf(404, 410))
                                 finishCall(
                                     context.getString(
@@ -1228,11 +1302,7 @@ class StreamController(
                                 )
                             else
                                 failSession(
-                                    error.message
-                                        ?: context.getString(
-                                            com.epiccrown.directstream.R.string
-                                                .ds_session_connection_failed,
-                                        ),
+                                    error.callFailure(context.resources).message,
                                 )
                         }
                     }
@@ -1269,7 +1339,7 @@ class StreamController(
                                 }
                         },
                         fatal = { error ->
-                            scope.launch {
+                            launchForRoom(id) {
                                 if (roomId == id) {
                                     // Room read revocation on a normal hangup can close codec
                                     // listeners before the admission-end event is delivered.
@@ -1285,7 +1355,7 @@ class StreamController(
                                                                 .ds_session_the_other_participant_ended_the_call,
                                                         ),
                                                     )
-                                                return@launch
+                                                return@launchForRoom
                                             }
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
@@ -1293,7 +1363,7 @@ class StreamController(
                                             /* Existing transport/end observers still own recovery. */
                                         }
                                     }
-                                    if (roomId != id) return@launch
+                                    if (roomId != id) return@launchForRoom
                                     val failure = error.callFailure(context.resources)
                                     failSession(failure.message)
                                     _state.update {
@@ -1328,7 +1398,7 @@ class StreamController(
                     callMode,
                     _state.value.peerDisplayName ?: _state.value.peerCode?.let(DeviceCode::format),
                 ) {
-                    scope.launch { if (roomId == id) disconnect() }
+                    launchForRoom(id) { hangUpLocked() }
                 }
                 check(visible && roomId == id && !ending) {
                     context.getString(
@@ -1355,7 +1425,7 @@ class StreamController(
                                     _state.update {
                                         it.copy(session = StreamSessionState.Connected(role))
                                     }
-                                    guarded { rtc.setVideoPaused(!videoVisible()) }
+                                    guarded { rtc.updateVideoVisibility() }
                                 }
                                 "DISCONNECTED",
                                 "FAILED" -> {
@@ -1371,7 +1441,7 @@ class StreamController(
                     microphone = microphone,
                     manageAudio = platform == null,
                     onHangup = {
-                        scope.launch {
+                        launchForRoom(id) {
                             if (roomId == id)
                                 finishCall(
                                     context.getString(
@@ -1382,7 +1452,7 @@ class StreamController(
                         }
                     },
                     onPermanentFocusLoss = {
-                        scope.launch {
+                        launchForRoom(id) {
                             if (roomId == id)
                                 finishCall(
                                     context.getString(
@@ -1393,7 +1463,9 @@ class StreamController(
                         }
                     },
                     allowVideoCapture = {
-                        visible &&
+                        context.checkSelfPermission(android.Manifest.permission.CAMERA) ==
+                            android.content.pm.PackageManager.PERMISSION_GRANTED &&
+                            visible &&
                             callScreenVisible &&
                             roomId == id &&
                             !ending &&
@@ -1435,7 +1507,7 @@ class StreamController(
                     guarded {
                         signaling.ended(id).collect { ended ->
                             if (ended)
-                                scope.launch {
+                                launchForRoom(id) {
                                     if (roomId == id)
                                         finishCall(
                                             context.getString(
@@ -1491,7 +1563,7 @@ class StreamController(
                     guarded {
                         api.sessionEvents(id).collect { status ->
                             if (!status.active || status.expiresAt <= System.currentTimeMillis()) {
-                                scope.launch {
+                                launchForRoom(id) {
                                     if (roomId == id)
                                         finishCall(
                                             context.getString(
@@ -1506,7 +1578,7 @@ class StreamController(
                 }
                 owner.launch {
                     delay((room.expiresAt - System.currentTimeMillis()).coerceAtLeast(0))
-                    scope.launch {
+                    launchForRoom(id) {
                         if (roomId == id)
                             finishCall(
                                 context.getString(
@@ -1548,7 +1620,7 @@ class StreamController(
                                     "Negotiation timed out after 45 s; relay available=%s",
                                     relayAvailable,
                                 )
-                            scope.launch { failSession(routingFailure()) }
+                            launchForRoom(id) { failSession(routingFailure()) }
                             break
                         }
                         if (session is StreamSessionState.Reconnecting) {
@@ -1559,7 +1631,7 @@ class StreamController(
                                         "Reconnection timed out after 30 s; relay available=%s",
                                         relayAvailable,
                                     )
-                                scope.launch { failSession(routingFailure()) }
+                                launchForRoom(id) { failSession(routingFailure()) }
                                 break
                             }
                         } else disconnectedAt = 0L
@@ -1568,7 +1640,7 @@ class StreamController(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 val failure = error.callFailure(context.resources)
-                scope.launch {
+                launchForRoom(id) {
                     if (roomId == id) {
                         failSession(failure.message)
                         _state.update {
@@ -1602,66 +1674,68 @@ class StreamController(
         }
     }
 
-    private suspend fun endLocal() {
-        Timber.tag("StreamSession").d("Ending local session")
-        attempt?.requestId?.let(::retireRequest)
-        val id = roomId
-        roomId = null
-        established = false
-        platform?.close()
-        kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+    // Called with the admission mutex held. A cancelled UI command must still release native media.
+    private suspend fun endLocal() =
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            Timber.tag("StreamSession").d("Ending local session")
+            attempt?.requestId?.let(::retireRequest)
+            val id = roomId
+            roomId = null
+            established = false
             codecNegotiator?.close()
             codecNegotiator = null
             starting = false
-            sessionJob?.cancel()
+            platform?.close()
+            sessionJob?.cancelAndJoin()
             sessionJob = null
             sessionScope = null
-        }
-        rtc.close()
-        callService.stop()
-        if (id != null) {
-            runCatching { withTimeout(2_000) { signaling.presence(id, activeRole, false) } }
-                .onFailure {
-                    Timber.tag("Signaling")
-                        .w("Presence cleanup failed (%s)", it.javaClass.simpleName)
+            rtc.close()
+            callService.stop()
+            if (id != null) {
+                runCatching { withTimeout(2_000) { signaling.presence(id, activeRole, false) } }
+                    .onFailure {
+                        Timber.tag("Signaling")
+                            .w("Presence cleanup failed (%s)", it.javaClass.simpleName)
+                    }
+                try {
+                    withTimeout(3_000) { api.end(id) }
+                    if (prefs.getString("room", null) == id) prefs.edit().remove("room").apply()
+                } catch (error: BackendException) {
+                    if (error.status in listOf(404, 410) && prefs.getString("room", null) == id)
+                        prefs.edit().remove("room").apply()
+                } catch (error: Exception) {
+                    Timber.tag("StreamSession")
+                        .w("Remote session cleanup deferred (%s)", error.javaClass.simpleName)
+                    // Retry the persisted end operation on next initialization.
                 }
-            try {
-                withTimeout(3_000) { api.end(id) }
-                prefs.edit().remove("room").apply()
-            } catch (error: BackendException) {
-                if (error.status in listOf(404, 410)) prefs.edit().remove("room").apply()
-            } catch (error: Exception) {
-                Timber.tag("StreamSession")
-                    .w("Remote session cleanup deferred (%s)", error.javaClass.simpleName)
-                // Retry the persisted end operation on next initialization.
+            }
+            retryCode = null
+            retryRequestId = null
+            _state.update {
+                it.copy(
+                    stats = StreamStats(),
+                    media = CallMediaState(),
+                    codecs =
+                        CallCodecState(
+                            capabilities = it.codecs.capabilities,
+                            nextCall = it.codecs.nextCall,
+                        ),
+                )
             }
         }
-        retryCode = null
-        retryRequestId = null
-        _state.update {
-            it.copy(
-                stats = StreamStats(),
-                media = CallMediaState(),
-                codecs =
-                    CallCodecState(
-                        capabilities = it.codecs.capabilities,
-                        nextCall = it.codecs.nextCall,
-                    ),
-            )
-        }
-    }
 
-    private suspend fun finishCall(outcome: String) {
-        if (ending || roomId == null) return
-        ending = true
-        try {
-            rememberOutcome(if (established) CallOutcome.COMPLETED else CallOutcome.CANCELLED)
-            endLocal()
-            _state.update { it.copy(session = StreamSessionState.Idle, outcome = outcome) }
-        } finally {
-            ending = false
+    private suspend fun finishCall(outcome: String) =
+        withContext(NonCancellable) {
+            if (ending || roomId == null) return@withContext
+            ending = true
+            try {
+                rememberOutcome(if (established) CallOutcome.COMPLETED else CallOutcome.CANCELLED)
+                endLocal()
+                _state.update { it.copy(session = StreamSessionState.Idle, outcome = outcome) }
+            } finally {
+                ending = false
+            }
         }
-    }
 
     override suspend fun dismissOutcome() =
         action("Dismiss outcome") {
@@ -1683,33 +1757,48 @@ class StreamController(
             }
         }
 
-    override suspend fun disconnect() =
-        action("Disconnect") {
-            rtc.sendHangup()
-            finishCall(context.getString(com.epiccrown.directstream.R.string.ds_session_call_ended))
+    override suspend fun disconnect(expectedId: String?) =
+        action("Disconnect", expectedId) { hangUpLocked() }
+
+    private suspend fun hangUpLocked() =
+        withContext(NonCancellable) {
+            try {
+                rtc.sendHangup()
+            } finally {
+                finishCall(context.getString(R.string.ds_session_call_ended))
+            }
         }
 
     override suspend fun suspendRegistration() {
         initializationRequested = false
-        visible = false
-        admissionJob?.cancel()
+        admissionJob?.cancelAndJoin()
         admissionJob = null
-        reconciliation?.cancel()
+        reconciliation?.cancelAndJoin()
         reconciliation = null
-        sessionJob?.cancel()
-        platform?.close()
-        rtc.close()
-        callService.stop()
         mutex.withLock {
             if (roomId != null) endLocal()
-            else {
-                rtc.close()
-                callService.stop()
-            }
             initialized = false
             participantName = null
+            attempt = null
+            retryCode = null
+            retryRequestId = null
+            microphoneAllowed = false
+            callMode = CallMode.Video
+            admissionError = null
+            failedEventStreams.clear()
+            discardedRequests.clear()
+            terminalRequests.clear()
+            // The host may remain resumed across accounts and never emit another ON_START.
             _state.update {
-                it.copy(ready = false, device = null, session = StreamSessionState.Idle)
+                CallSnapshot(
+                    online = it.online,
+                    codecs =
+                        CallCodecState(
+                            capabilities = it.codecs.capabilities,
+                            nextCall = it.codecs.nextCall,
+                        ),
+                    showDebugIdentifiers = showDebugIdentifiers,
+                )
             }
         }
     }
@@ -1754,6 +1843,6 @@ class StreamController(
         }
     }
 
-    override suspend fun switchCamera() =
-        action("Switch camera") { if (roomId != null) rtc.switchCamera() }
+    override suspend fun switchCamera(expectedId: String?) =
+        action("Switch camera", expectedId) { if (roomId != null) rtc.switchCamera() }
 }

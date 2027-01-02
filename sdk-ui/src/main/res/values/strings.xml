@@ -145,4 +145,5 @@
     <string name="ds_ui_debug_selected_audio">Selected audio</string>
     <string name="ds_ui_debug_phase">Negotiation state</string>
     <string name="ds_ui_debug_device_code">Debug device code: %1$s</string>
+    <string name="ds_ui_retry">Try again</string>
 </resources>
