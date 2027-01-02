@@ -153,6 +153,8 @@ Inspect the diff before accepting an intentional API change with `./gradlew sdkA
 
 ### Packaged installation guides
 
+The [SDK wiki](wiki/Home.md) is versioned with the source and included under `docs/wiki/` in every documentation archive. When reviewing a Kotlin API change, update the [method index](wiki/Methods.md) and its linked purpose page in the same change. Check default values and suspending functions against the source, since the baseline records only part of that information.
+
 `renderSdkGuides` uses the resolved `sdkVersion` to prepare installation examples in `build/generated/sdk-guides`. All five documentation archives include those copies. The source checkout stays unchanged during packaging. The post-release version update uses the same markers, preserving historical examples.
 
 ## Release evidence and remaining device gates

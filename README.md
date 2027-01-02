@@ -7,6 +7,8 @@ Approved one-to-one audio and video calls for Android **API 30+**, with a ready-
 ## Contents
 
 - [Quick start](#quick-start)
+- [SDK wiki](docs/wiki/Home.md) · [Alphabetical method index](docs/wiki/Methods.md)
+- [Using an existing Firebase messaging service](docs/wiki/Firebase.md)
 - [What you integrate](#what-you-integrate)
 - [Run the showcase](#run-the-showcase)
 - [Configure the services](#configure-the-services)
@@ -439,7 +441,13 @@ It validates recipients before permissions or server calls, handles separate mic
 
 ### 5. Forward push messages and token changes
 
-Keep your existing `FirebaseMessagingService` if the app has one. Route SDK results and other application messages there; do not register competing FCM services. These callbacks need a bounded lifetime. A minimal forwarding pattern is:
+**Keep your existing `FirebaseMessagingService`.** DirectStream declares no competing FCM service. The showcase's `PairingMessagingService` is part of the demo app only. If Firebase's own fallback service appears in the merged manifest, leave it in place.
+
+- Forward the same installation token to your own backend and to `calls.updatePushToken(token)`. DirectStream does not rotate or delete the host's FCM token.
+- The default Firebase app's project ID and sender ID must match the bundled provider configuration. DirectStream uses a separate named Firebase app for anonymous authentication and Realtime Database.
+- Pass `message.data` to `calls.handlePush`. Keep your existing handler for `Unrelated` messages. The default call envelope uses both `type = directstream.incoming` and `protocolVersion = 1`.
+
+See the [Firebase integration wiki](docs/wiki/Firebase.md) for registration results and troubleshooting. Adapt the bounded callbacks below inside your existing service. If your app has no service, use this class and the manifest declaration in the next section.
 
 ```kotlin
 import android.util.Log
@@ -490,7 +498,7 @@ The retry scheduling comments are host integration points, not an implemented pe
 
 ### 6. Manifest and permissions
 
-Merge your Application, return Activity and host FCM service into the host manifest:
+Merge your Application, return Activity and host FCM service into the host manifest. If your service is already registered, keep its existing class name and skip the sample `<service>` entry.
 
 ```xml
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">

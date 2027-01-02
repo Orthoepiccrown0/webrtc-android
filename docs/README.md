@@ -1,5 +1,7 @@
 # DirectStream SDK documentation
 
+**[SDK wiki](wiki/Home.md)** · [All methods A–Z](wiki/Methods.md) · [Existing Firebase messaging service](wiki/Firebase.md) · [Compose callbacks](wiki/UI.md) · [Custom providers](wiki/Providers.md)
+
 Start with the [quick start](../README.md#quick-start) for installation, process initialization, obtaining the `calls` client, login/name updates/logout, and Compose UI. The [full integration guide](../README.md#integrate-into-your-application) covers Firebase configuration, push forwarding, permissions and host responsibilities.
 
 | Guide                           | Use it for                                                                           |
