@@ -98,6 +98,13 @@ plugins {
 </resources>
 ```
 
+**Linux and macOS (Bash or Zsh).** From your Android project root, copy the downloaded Android client file and build the app. Adjust `app` if your module has a different name. The `-i` flag prompts before replacing an existing configuration.
+
+```sh
+cp -i "$HOME/Downloads/google-services.json" app/google-services.json
+./gradlew :app:assembleDebug
+```
+
 ### 2. Initialize in Application, before login
 
 Register `.CallingApplication` in the [host manifest](#6-manifest-and-permissions). If you already have an `Application` subclass, put the initialization in its `onCreate()`. Use your existing `app_name` string and replace `R.drawable.ic_call_notification` with a monochrome notification drawable from your app.
@@ -266,6 +273,16 @@ The [showcase](showcase/README.md) is a standalone Android project with its own 
 2. Place the Firebase Android configuration for `com.epiccrown.webrtctest` in `showcase/google-services.json`. You can also supply all five Firebase fields in the properties file.
 3. Copy [the showcase example](showcase/webrtc-configuration.properties.example) to `showcase/webrtc-configuration.properties`. Set the deployed HTTPS Worker URL and supply the database URL if it is missing from the Firebase JSON.
 
+**Linux and macOS.** From the SDK repository root, use the JSON downloaded for `com.epiccrown.webrtctest`. Skip the copy commands if the showcase is already configured.
+
+```sh
+cp -i "$HOME/Downloads/google-services.json" showcase/google-services.json
+cp -i showcase/webrtc-configuration.properties.example showcase/webrtc-configuration.properties
+nano showcase/webrtc-configuration.properties
+```
+
+Set these values in the properties file, then save and exit your editor.
+
 ```properties
 WORKER_URL=https://your-worker.your-subdomain.workers.dev
 DATABASE_URL=https://your-project-default-rtdb.your-region.firebasedatabase.app
@@ -279,6 +296,8 @@ The Firebase fields are `PROJECT_ID`, `APPLICATION_ID`, `API_KEY`, `DATABASE_URL
 For an already configured demo, retain its Worker URL, D1 binding, Firebase JSON and signing files from your local configuration. Do not provision replacement services merely to run the showcase. Cloud deployment is a separate explicit operation; Android builds do not deploy anything.
 
 Local configuration and signing material are Git-ignored. Missing configuration can still be inspected through the showcase setup screens, but calls cannot initialize successfully.
+
+**Linux and macOS** · Build and install from the repository root.
 
 ```sh
 cd showcase
@@ -322,6 +341,24 @@ You need a Firebase project, a Cloudflare account with Workers and D1 access, No
 | Private service account JSON | Worker secret `GOOGLE_SERVICE_ACCOUNT_JSON` only. Never put this file in Android resources, source control or the APK. |
 | D1 database UUID | `database_id` of the Worker's `COORDINATION_DB` binding. |
 | Deployed Worker HTTPS URL | Android `direct_stream_worker_url`. The showcase calls it `WORKER_URL`. |
+
+#### Linux and macOS terminal setup
+
+Use Bash or Zsh. The `npm`, `npx wrangler` and D1 commands below work on both systems. If you already have the repository, open its root directory and skip the clone.
+
+```sh
+git clone https://github.com/Orthoepiccrown0/webrtc-android.git
+cd webrtc-android
+```
+
+Confirm Node.js is version 22 or newer and npm is available.
+
+```sh
+node --version
+npm --version
+```
+
+[Publish Firebase rules from the terminal](docs/DEPLOYMENT.md#optional-firebase-cli-deployment) · [Configure Wrangler and D1](#create-the-database) · [Upload the Worker secret](#deploy-with-the-private-credential)
 
 ### 1. Firebase
 
@@ -379,6 +416,13 @@ Copy the returned database UUID. If Wrangler offers to add a binding automatical
 | `[[d1_databases]]` | `database_id` | The quoted UUID returned by `d1 create` |
 | `[[d1_databases]]` | `migrations_dir` | Keep `"migrations"` |
 
+On Linux and macOS, use your editor to update the file from `worker/`. Save your changes before continuing.
+
+```sh
+nano wrangler.toml
+npx wrangler d1 list
+```
+
 #### Initialize the new database once
 
 The following [Wrangler commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/) target the **remote** database identified by the binding above. Confirm the UUID first. Apply the schema and wait for success before running the second command.
@@ -409,10 +453,13 @@ npx wrangler deploy
 
 **Upload the secret.** Replace the example path with the private service account file. Use **one** command for your shell. [Wrangler secret put](https://developers.cloudflare.com/workers/configuration/secrets/) deploys a new Worker version immediately.
 
-**macOS or Linux**
+**Linux and macOS (Bash or Zsh)**
+
+Set the path to the downloaded private key outside the repository. The command reads the file directly without printing the key.
 
 ```sh
-npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < "/absolute/private/path/service-account.json"
+key_file="$HOME/.config/directstream/service-account.json"
+npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < "$key_file"
 ```
 
 **Windows PowerShell**

@@ -14,11 +14,22 @@ The Android app and Worker must use the same Firebase project and Realtime Datab
 
 For a fresh default database, you can publish the supplied rules from the repository root instead of using the console. Replace `YOUR_PROJECT_ID` and confirm which instance is targeted. The root `firebase.json` points to `firebase/database.rules.json`. Deploying replaces the remote rules, so merge any existing policies first. For a non-default instance, use the rules editor for that specific database or configure an explicit CLI target.
 
+**Linux and macOS (Bash or Zsh)** · From the repository root, install the pinned CLI and list the projects available to your account.
+
 ```sh
 npm --prefix firebase ci
 ./firebase/node_modules/.bin/firebase login
-./firebase/node_modules/.bin/firebase deploy --only database --project YOUR_PROJECT_ID
+./firebase/node_modules/.bin/firebase projects:list
 ```
+
+Choose the project ID from that list. Replace the placeholder before publishing the rules.
+
+```sh
+project_id="YOUR_PROJECT_ID"
+./firebase/node_modules/.bin/firebase deploy --only database --project "$project_id"
+```
+
+Continue with [Worker and D1 setup](../README.md#2-cloudflare-worker-and-d1) from the same repository root. The [secret upload section](../README.md#deploy-with-the-private-credential) includes separate commands for Bash, Zsh and PowerShell.
 
 ## Configuration reference
 
