@@ -126,4 +126,5 @@
     <string name="ds_audio_other_device">Audio device</string>
     <string name="ds_incoming_incoming_audio_call">Incoming audio call</string>
     <string name="ds_cancellation_pending">Could not confirm cancellation. The SDK will retry when connected.</string>
+    <string name="ds_push_queued">Push token saved. Registration is pending.</string>
 </resources>

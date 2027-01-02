@@ -61,6 +61,8 @@ fun DirectStreamHost(
     var pending by remember(client) { mutableStateOf<PendingCall?>(null) }
     var microphoneDenied by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
+    val incomingId = (state.session as? StreamSessionState.IncomingRequest)?.request?.requestId
+    var incomingError by remember(client, incomingId) { mutableStateOf<String?>(null) }
     val permissionError = stringResource(R.string.ds_ui_permission_required)
     val invalidCode = stringResource(R.string.ds_ui_invalid_recipient)
     val unsupportedMode = stringResource(R.string.ds_ui_unsupported_call_mode)
@@ -73,11 +75,15 @@ fun DirectStreamHost(
             val result =
                 if (action.callId != null) client.accept(action.callId, microphone)
                 else client.startCall(requireNotNull(action.code), action.mode, microphone)
-            if (result is CallResult.Failure) error = result.error.message
+            if (result is CallResult.Failure) {
+                if (action.callId != null) incomingError = result.error.message
+                else error = result.error.message
+            }
         }
     }
     val mic =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (pending == null) return@rememberLauncherForActivityResult
             if (granted) finishPreflight(true) else microphoneDenied = true
         }
     fun requestMicrophone() {
@@ -90,18 +96,17 @@ fun DirectStreamHost(
     }
     val permissions =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-            val action = pending
+            val action = pending ?: return@rememberLauncherForActivityResult
             if (
-                action != null &&
-                    StreamPermissions.required(Build.VERSION.SDK_INT, Role.SENDER, action.mode)
-                        .all {
-                            activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
-                        }
+                StreamPermissions.required(Build.VERSION.SDK_INT, Role.SENDER, action.mode).all {
+                    activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED
+                }
             )
                 requestMicrophone()
             else {
                 pending = null
-                error = permissionError
+                if (action.callId == null) error = permissionError
+                else if (action.callId == incomingId) incomingError = permissionError
             }
         }
     val alerts = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
@@ -259,6 +264,27 @@ fun DirectStreamHost(
                     }
                 Box(Modifier.weight(1f)) { content(ui) }
             }
+    }
+    incomingError?.let { message ->
+        AlertDialog(
+            onDismissRequest = { incomingError = null },
+            text = { Text(message) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        incomingError = null
+                        ui.accept()
+                    },
+                ) {
+                    Text(stringResource(R.string.ds_ui_retry))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { incomingError = null }) {
+                    Text(stringResource(R.string.ds_ui_dismiss))
+                }
+            },
+        )
     }
     if (microphoneDenied)
         AlertDialog(

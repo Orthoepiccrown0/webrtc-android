@@ -31,9 +31,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -48,6 +50,7 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import timber.log.Timber
 
@@ -623,19 +626,20 @@ class StreamController(
         }
     }
 
-    private suspend fun cancelApprovedRoom() {
-        val id = checkNotNull(roomId)
-        val requestId = checkNotNull(attempt).requestId
-        rtc.sendHangup()
-        finishCall(context.getString(R.string.ds_session_call_cancelled))
-        if (prefs.getString("room", null) == id) {
-            pendingCancellations.add(requestId)
-            saveCancellations()
-            _state.update { it.copy(outcome = null) }
-            reconcileOnEvent()
-            throw CancellationPendingException(java.io.IOException("Room closure unconfirmed"))
+    private suspend fun cancelApprovedRoom() =
+        withContext(NonCancellable) {
+            val id = checkNotNull(roomId)
+            val requestId = checkNotNull(attempt).requestId
+            rtc.sendHangup()
+            finishCall(context.getString(R.string.ds_session_call_cancelled))
+            if (prefs.getString("room", null) == id) {
+                pendingCancellations.add(requestId)
+                saveCancellations()
+                _state.update { it.copy(outcome = null) }
+                reconcileOnEvent()
+                throw CancellationPendingException(java.io.IOException("Room closure unconfirmed"))
+            }
         }
-    }
 
     override fun configureMicrophone(allowed: Boolean) {
         microphoneAllowed = allowed
@@ -701,12 +705,18 @@ class StreamController(
         scope.launch {
             if (established && roomId != null) updateVideoVisibility()
             else if (!this@StreamController.visible) {
-                if (roomId != null || starting) disconnect() else cancelConnection()
+                val id = roomId
+                if (id != null)
+                    launchForRoom(id) {
+                        if (!this@StreamController.visible && !established) hangUpLocked()
+                    }
+                else cancelConnection()
             }
         }
     }
 
     private suspend fun updateVideoVisibility() {
+        val id = roomId ?: return
         try {
             rtc.updateVideoVisibility()
         } catch (cancelled: CancellationException) {
@@ -714,12 +724,13 @@ class StreamController(
         } catch (error: Exception) {
             Timber.tag("StreamSession")
                 .w("Camera visibility update failed (%s)", error.javaClass.simpleName)
-            failSession(
-                context.getString(
-                    com.epiccrown.directstream.R.string
-                        .ds_session_camera_unavailable_or_permission_changed_start_a_new,
-                ),
-            )
+            launchForRoom(id) {
+                failSession(
+                    context.getString(
+                        R.string.ds_session_camera_unavailable_or_permission_changed_start_a_new,
+                    ),
+                )
+            }
         }
     }
 
@@ -738,7 +749,8 @@ class StreamController(
         action("Refresh audio outputs", expectedId) { rtc.refreshAudioOutputs() }
 
     override fun onCallServiceStopped() {
-        scope.launch {
+        val id = roomId ?: return
+        launchForRoom(id) {
             finishCall(
                 context.getString(
                     com.epiccrown.directstream.R.string.ds_session_call_service_stopped,
@@ -1022,7 +1034,10 @@ class StreamController(
 
     /** One-shot reconciliation after resume/network restoration; no successful-operation timer. */
     private fun reconcileOnEvent() {
-        if (!visible || !initialized || reconciliation?.isActive == true) return
+        if (
+            !initializationRequested || !visible || !initialized || reconciliation?.isActive == true
+        )
+            return
         reconciliation =
             scope.launch(start = CoroutineStart.LAZY) {
                 admissionEvents("Admission reconciliation") {
@@ -1194,6 +1209,15 @@ class StreamController(
         }
     }
 
+    // Session callbacks outlive their producer during shutdown. Recheck ownership after admission.
+    private fun launchForRoom(id: String, block: suspend () -> Unit) {
+        scope.launch {
+            mutex.withLock {
+                if (roomId == id && !ending) block()
+            }
+        }
+    }
+
     private suspend fun beginSession(id: String, role: Role) {
         check(visible) {
             context.getString(
@@ -1274,8 +1298,8 @@ class StreamController(
                         if (error is CancellationException) throw error
                         Timber.tag("StreamSession")
                             .w("Session operation failed (%s)", error.javaClass.simpleName)
-                        scope.launch {
-                            if (roomId != id || ending) return@launch
+                        launchForRoom(id) {
+                            if (roomId != id || ending) return@launchForRoom
                             if (error is BackendException && error.status in listOf(404, 410))
                                 finishCall(
                                     context.getString(
@@ -1326,7 +1350,7 @@ class StreamController(
                                 }
                         },
                         fatal = { error ->
-                            scope.launch {
+                            launchForRoom(id) {
                                 if (roomId == id) {
                                     // Room read revocation on a normal hangup can close codec
                                     // listeners before the admission-end event is delivered.
@@ -1342,7 +1366,7 @@ class StreamController(
                                                                 .ds_session_the_other_participant_ended_the_call,
                                                         ),
                                                     )
-                                                return@launch
+                                                return@launchForRoom
                                             }
                                         } catch (cancelled: CancellationException) {
                                             throw cancelled
@@ -1350,7 +1374,7 @@ class StreamController(
                                             /* Existing transport/end observers still own recovery. */
                                         }
                                     }
-                                    if (roomId != id) return@launch
+                                    if (roomId != id) return@launchForRoom
                                     val failure = error.callFailure(context.resources)
                                     failSession(failure.message)
                                     _state.update {
@@ -1385,7 +1409,7 @@ class StreamController(
                     callMode,
                     _state.value.peerDisplayName ?: _state.value.peerCode?.let(DeviceCode::format),
                 ) {
-                    scope.launch { if (roomId == id) disconnect() }
+                    launchForRoom(id) { hangUpLocked() }
                 }
                 check(visible && roomId == id && !ending) {
                     context.getString(
@@ -1428,7 +1452,7 @@ class StreamController(
                     microphone = microphone,
                     manageAudio = platform == null,
                     onHangup = {
-                        scope.launch {
+                        launchForRoom(id) {
                             if (roomId == id)
                                 finishCall(
                                     context.getString(
@@ -1439,7 +1463,7 @@ class StreamController(
                         }
                     },
                     onPermanentFocusLoss = {
-                        scope.launch {
+                        launchForRoom(id) {
                             if (roomId == id)
                                 finishCall(
                                     context.getString(
@@ -1494,7 +1518,7 @@ class StreamController(
                     guarded {
                         signaling.ended(id).collect { ended ->
                             if (ended)
-                                scope.launch {
+                                launchForRoom(id) {
                                     if (roomId == id)
                                         finishCall(
                                             context.getString(
@@ -1550,7 +1574,7 @@ class StreamController(
                     guarded {
                         api.sessionEvents(id).collect { status ->
                             if (!status.active || status.expiresAt <= System.currentTimeMillis()) {
-                                scope.launch {
+                                launchForRoom(id) {
                                     if (roomId == id)
                                         finishCall(
                                             context.getString(
@@ -1565,7 +1589,7 @@ class StreamController(
                 }
                 owner.launch {
                     delay((room.expiresAt - System.currentTimeMillis()).coerceAtLeast(0))
-                    scope.launch {
+                    launchForRoom(id) {
                         if (roomId == id)
                             finishCall(
                                 context.getString(
@@ -1607,7 +1631,7 @@ class StreamController(
                                     "Negotiation timed out after 45 s; relay available=%s",
                                     relayAvailable,
                                 )
-                            scope.launch { failSession(routingFailure()) }
+                            launchForRoom(id) { failSession(routingFailure()) }
                             break
                         }
                         if (session is StreamSessionState.Reconnecting) {
@@ -1618,7 +1642,7 @@ class StreamController(
                                         "Reconnection timed out after 30 s; relay available=%s",
                                         relayAvailable,
                                     )
-                                scope.launch { failSession(routingFailure()) }
+                                launchForRoom(id) { failSession(routingFailure()) }
                                 break
                             }
                         } else disconnectedAt = 0L
@@ -1627,7 +1651,7 @@ class StreamController(
             } catch (error: Exception) {
                 if (error is CancellationException) throw error
                 val failure = error.callFailure(context.resources)
-                scope.launch {
+                launchForRoom(id) {
                     if (roomId == id) {
                         failSession(failure.message)
                         _state.update {
@@ -1661,66 +1685,68 @@ class StreamController(
         }
     }
 
-    private suspend fun endLocal() {
-        Timber.tag("StreamSession").d("Ending local session")
-        attempt?.requestId?.let(::retireRequest)
-        val id = roomId
-        roomId = null
-        established = false
-        platform?.close()
-        kotlinx.coroutines.withContext(Dispatchers.Main.immediate) {
+    // Called with the admission mutex held. A cancelled UI command must still release native media.
+    private suspend fun endLocal() =
+        withContext(NonCancellable + Dispatchers.Main.immediate) {
+            Timber.tag("StreamSession").d("Ending local session")
+            attempt?.requestId?.let(::retireRequest)
+            val id = roomId
+            roomId = null
+            established = false
             codecNegotiator?.close()
             codecNegotiator = null
             starting = false
-            sessionJob?.cancel()
+            platform?.close()
+            sessionJob?.cancelAndJoin()
             sessionJob = null
             sessionScope = null
-        }
-        rtc.close()
-        callService.stop()
-        if (id != null) {
-            runCatching { withTimeout(2_000) { signaling.presence(id, activeRole, false) } }
-                .onFailure {
-                    Timber.tag("Signaling")
-                        .w("Presence cleanup failed (%s)", it.javaClass.simpleName)
+            rtc.close()
+            callService.stop()
+            if (id != null) {
+                runCatching { withTimeout(2_000) { signaling.presence(id, activeRole, false) } }
+                    .onFailure {
+                        Timber.tag("Signaling")
+                            .w("Presence cleanup failed (%s)", it.javaClass.simpleName)
+                    }
+                try {
+                    withTimeout(3_000) { api.end(id) }
+                    if (prefs.getString("room", null) == id) prefs.edit().remove("room").apply()
+                } catch (error: BackendException) {
+                    if (error.status in listOf(404, 410) && prefs.getString("room", null) == id)
+                        prefs.edit().remove("room").apply()
+                } catch (error: Exception) {
+                    Timber.tag("StreamSession")
+                        .w("Remote session cleanup deferred (%s)", error.javaClass.simpleName)
+                    // Retry the persisted end operation on next initialization.
                 }
-            try {
-                withTimeout(3_000) { api.end(id) }
-                prefs.edit().remove("room").apply()
-            } catch (error: BackendException) {
-                if (error.status in listOf(404, 410)) prefs.edit().remove("room").apply()
-            } catch (error: Exception) {
-                Timber.tag("StreamSession")
-                    .w("Remote session cleanup deferred (%s)", error.javaClass.simpleName)
-                // Retry the persisted end operation on next initialization.
+            }
+            retryCode = null
+            retryRequestId = null
+            _state.update {
+                it.copy(
+                    stats = StreamStats(),
+                    media = CallMediaState(),
+                    codecs =
+                        CallCodecState(
+                            capabilities = it.codecs.capabilities,
+                            nextCall = it.codecs.nextCall,
+                        ),
+                )
             }
         }
-        retryCode = null
-        retryRequestId = null
-        _state.update {
-            it.copy(
-                stats = StreamStats(),
-                media = CallMediaState(),
-                codecs =
-                    CallCodecState(
-                        capabilities = it.codecs.capabilities,
-                        nextCall = it.codecs.nextCall,
-                    ),
-            )
-        }
-    }
 
-    private suspend fun finishCall(outcome: String) {
-        if (ending || roomId == null) return
-        ending = true
-        try {
-            rememberOutcome(if (established) CallOutcome.COMPLETED else CallOutcome.CANCELLED)
-            endLocal()
-            _state.update { it.copy(session = StreamSessionState.Idle, outcome = outcome) }
-        } finally {
-            ending = false
+    private suspend fun finishCall(outcome: String) =
+        withContext(NonCancellable) {
+            if (ending || roomId == null) return@withContext
+            ending = true
+            try {
+                rememberOutcome(if (established) CallOutcome.COMPLETED else CallOutcome.CANCELLED)
+                endLocal()
+                _state.update { it.copy(session = StreamSessionState.Idle, outcome = outcome) }
+            } finally {
+                ending = false
+            }
         }
-    }
 
     override suspend fun dismissOutcome() =
         action("Dismiss outcome") {
@@ -1743,32 +1769,47 @@ class StreamController(
         }
 
     override suspend fun disconnect(expectedId: String?) =
-        action("Disconnect", expectedId) {
-            rtc.sendHangup()
-            finishCall(context.getString(com.epiccrown.directstream.R.string.ds_session_call_ended))
+        action("Disconnect", expectedId) { hangUpLocked() }
+
+    private suspend fun hangUpLocked() =
+        withContext(NonCancellable) {
+            try {
+                rtc.sendHangup()
+            } finally {
+                finishCall(context.getString(R.string.ds_session_call_ended))
+            }
         }
 
     override suspend fun suspendRegistration() {
         initializationRequested = false
-        visible = false
-        admissionJob?.cancel()
+        admissionJob?.cancelAndJoin()
         admissionJob = null
-        reconciliation?.cancel()
+        reconciliation?.cancelAndJoin()
         reconciliation = null
-        sessionJob?.cancel()
-        platform?.close()
-        rtc.close()
-        callService.stop()
         mutex.withLock {
             if (roomId != null) endLocal()
-            else {
-                rtc.close()
-                callService.stop()
-            }
             initialized = false
             participantName = null
+            attempt = null
+            retryCode = null
+            retryRequestId = null
+            microphoneAllowed = false
+            callMode = CallMode.Video
+            admissionError = null
+            failedEventStreams.clear()
+            discardedRequests.clear()
+            terminalRequests.clear()
+            // The host may remain resumed across accounts and never emit another ON_START.
             _state.update {
-                it.copy(ready = false, device = null, session = StreamSessionState.Idle)
+                CallSnapshot(
+                    online = it.online,
+                    codecs =
+                        CallCodecState(
+                            capabilities = it.codecs.capabilities,
+                            nextCall = it.codecs.nextCall,
+                        ),
+                    showDebugIdentifiers = showDebugIdentifiers,
+                )
             }
         }
     }

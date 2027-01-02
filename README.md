@@ -554,7 +554,9 @@ Keep one client initialized in `Application` even when nobody is logged in. From
 
 All three APIs return `CallResult`: handle typed failures and retry when appropriate. An active name update is confirmed by the provider before it is saved locally; a lost response can leave the server updated, so retry rather than assuming rollback. Existing pending requests and established calls retain their original name snapshots. Updating a live call's registration does not end its room or restart media.
 
-On logout, await `calls.deactivate()`. Local calling and the stored name are cleared before remote cleanup; `CleanupPending` means the server association remains until connectivity/retry permits revocation. Fresh activation must complete that revocation first. Clearing only the display label with `updateParticipantName(null)` does not log out or revoke calling access. Retained call snapshots/history are not erased by clearing the registration label.
+### Switching accounts and refreshing push tokens
+
+On logout, await `calls.deactivate()`. This clears the current session, peer details and terminal messages. A resumed host can activate the next account without leaving the screen. Local calling and the stored name are cleared before remote cleanup; `CleanupPending` means the server association remains until connectivity/retry permits revocation. Fresh activation must complete that revocation first. Clearing only the display label with `updateParticipantName(null)` does not log out or revoke calling access. Retained call snapshots/history are not erased by clearing the registration label.
 
 Your host must separately remove its authenticated user-to-device mapping on its own server, and retain/retry that removal if offline. Do not represent an SDK display name as proof of user identity. The [compiled lifecycle adapter](integration-consumer/src/main/java/com/epiccrown/directstream/consumer/CallingActions.kt) below includes `onLogin`, `onProfileNameChanged` and `onLogout` methods for this flow.
 
@@ -664,6 +666,8 @@ For custom interfaces use `startCall(code, mode, microphone)`, `accept(callId, m
 `dismissOutcome()` clears retained terminal feedback. `setVisible`, `setCallScreenVisible` and `configureMicrophone` are lifecycle/media inputs for custom adapters. `execute(CallCommand)` is library plumbing; hosts should use the scoped public functions above.
 
 Theme the default host with your Material theme, replace its `callContent` slot, or use individual `DirectStreamIncoming`, `DirectStreamWaiting` and `DirectStreamInCall` composables and the renderer abstraction. Hosts omitting `DirectStreamHost` must supply equivalent permission, notification-intent, lifecycle and unlock orchestration. Native WebRTC objects are private. See [architecture/provider contracts](docs/ARCHITECTURE.md).
+
+Use `updatePushToken(token)` whenever the installation token changes, including before activation. `Queued` means the token is saved locally. `Registered` means the current registration acknowledged it. Logout clears that acknowledgment and keeps the latest installation token for the next activation. The compatibility method `refreshPushToken(token)` requires active calling and reports success only after registration.
 
 For logout deactivate first. For permanent feature teardown, remove video composables and call suspending `calls.dispose()` from an owned scope. Do not dispose on rotation, backgrounding or routine navigation. Failed remote cleanup is persisted for reconciliation rather than reported as completed.
 
