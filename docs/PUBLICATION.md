@@ -10,11 +10,11 @@ All five Android artifacts use the root `sdkGroup` and `sdkVersion` properties:
 
 | Module            | Coordinate                                              |
 | ----------------- | ------------------------------------------------------- |
-| Starter           | `io.github.orthoepiccrown0:directstream:1.2.0`          |
-| API               | `io.github.orthoepiccrown0:directstream-api:1.2.0`      |
-| Runtime           | `io.github.orthoepiccrown0:directstream-runtime:1.2.0`  |
-| Compose UI        | `io.github.orthoepiccrown0:directstream-ui:1.2.0`       |
-| Firebase provider | `io.github.orthoepiccrown0:directstream-firebase:1.2.0` |
+| Starter           | `io.github.orthoepiccrown0:directstream:1.2.1`          |
+| API               | `io.github.orthoepiccrown0:directstream-api:1.2.1`      |
+| Runtime           | `io.github.orthoepiccrown0:directstream-runtime:1.2.1`  |
+| Compose UI        | `io.github.orthoepiccrown0:directstream-ui:1.2.1`       |
+| Firebase provider | `io.github.orthoepiccrown0:directstream-firebase:1.2.1` |
 
 The Maven group is independent of the Kotlin/Android package names, which remain
 `com.epiccrown.directstream`. No public Central release is claimed by configuring
