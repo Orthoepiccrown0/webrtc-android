@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import tomllib
 import xml.etree.ElementTree as ET
 from zipfile import ZipFile
 
@@ -95,7 +96,8 @@ for artifact, expected in EDGES.items():
     print(f"Verified {artifact}:{VERSION} publication")
 
 webrtc = ("io.getstream", "stream-webrtc-android")
-require(poms["directstream-runtime"].get(webrtc) == ("1.3.9", "runtime"), "WebRTC POM runtime dependency")
+webrtc_version = tomllib.loads((ROOT / "gradle/libs.versions.toml").read_text())["versions"]["webrtc"]
+require(poms["directstream-runtime"].get(webrtc) == (webrtc_version, "runtime"), "WebRTC POM runtime dependency")
 require(webrtc in metadata["directstream-runtime"]["java-runtime"], "WebRTC runtime metadata")
 require(webrtc not in metadata["directstream-runtime"]["java-api"], "WebRTC leaked to compile API")
 serialization = ("org.jetbrains.kotlinx", "kotlinx-serialization-core")

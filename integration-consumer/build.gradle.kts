@@ -13,7 +13,9 @@ val sdkGroup = providers.gradleProperty("sdkGroup").getOrElse(sdkDefaults.getPro
 android {
     ndkVersion = "29.0.14033849"
     namespace = "com.epiccrown.directstream.consumer"
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
     defaultConfig {
         applicationId = "com.epiccrown.directstream.consumer"
         minSdk = 30
@@ -35,8 +37,8 @@ android {
 dependencies {
     "starterImplementation"("$sdkGroup:directstream:$sdkVersion")
     "coreImplementation"("$sdkGroup:directstream-ui:$sdkVersion")
-    implementation("androidx.activity:activity-compose:1.12.4")
-    implementation(platform("androidx.compose:compose-bom:2026.02.01"))
+    implementation("androidx.activity:activity-compose:1.13.1")
+    implementation(platform("androidx.compose:compose-bom:2026.12.00"))
     implementation("androidx.compose.material3:material3")
-    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.10.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.1")
 }
