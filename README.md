@@ -2,7 +2,7 @@
 
 Approved one-to-one audio and video calls for Android **API 30+**, with a ready-made Compose experience and APIs for custom interfaces.
 
-**Version:** `1.2.1`. Apache 2.0 licensed. Install the SDK from [Maven Central](https://central.sonatype.com/artifact/io.github.orthoepiccrown0/directstream/1.2.1) under `io.github.orthoepiccrown0`. The runnable demonstration is `showcase`, installed as **`com.epiccrown.webrtctest`**.
+**Version:** `1.2.2`. Apache 2.0 licensed. Install the SDK from [Maven Central](https://central.sonatype.com/artifact/io.github.orthoepiccrown0/directstream/1.2.2) under `io.github.orthoepiccrown0`. The runnable demonstration is `showcase`, installed as **`com.epiccrown.webrtctest`**.
 
 ## Contents
 
@@ -56,7 +56,7 @@ android {
 }
 
 dependencies {
-    implementation("io.github.orthoepiccrown0:directstream:1.2.1")
+    implementation("io.github.orthoepiccrown0:directstream:1.2.2")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
     implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-messaging")
@@ -263,7 +263,7 @@ Incoming calls are part of the runtime. Hilt and Navigation 3 are not required b
 
 ## Run the showcase
 
-The showcase consumes `io.github.orthoepiccrown0:directstream:1.2.1` from Maven Central by default, using the same SDK artifact as an external application. No local SDK publication or Maven credentials are needed to run it. Keep the existing Firebase/Worker configuration below.
+The showcase consumes `io.github.orthoepiccrown0:directstream:1.2.2` from Maven Central by default, using the same SDK artifact as an external application. No local SDK publication or Maven credentials are needed to run it. Keep the existing Firebase/Worker configuration below.
 
 ### Prerequisites and configuration
 
@@ -504,10 +504,10 @@ Use the starter above for the default integration. Advanced hosts can select mod
 
 | Integration                           | SDK dependency                                                       |
 | ------------------------------------- | -------------------------------------------------------------------- |
-| Runtime and custom backend/UI         | `io.github.orthoepiccrown0:directstream-runtime:1.2.1`               |
-| Default Compose UI and custom backend | `io.github.orthoepiccrown0:directstream-ui:1.2.1`                    |
-| Firebase provider with custom UI      | Runtime plus `io.github.orthoepiccrown0:directstream-firebase:1.2.1` |
-| Provider contracts only               | `io.github.orthoepiccrown0:directstream-api:1.2.1`                   |
+| Runtime and custom backend/UI         | `io.github.orthoepiccrown0:directstream-runtime:1.2.2`               |
+| Default Compose UI and custom backend | `io.github.orthoepiccrown0:directstream-ui:1.2.2`                    |
+| Firebase provider with custom UI      | Runtime plus `io.github.orthoepiccrown0:directstream-firebase:1.2.2` |
+| Provider contracts only               | `io.github.orthoepiccrown0:directstream-api:1.2.2`                   |
 
 Gradle resolves shared SDK and WebRTC dependencies automatically. Kotlin packages remain `com.epiccrown.directstream`.
 
@@ -703,7 +703,7 @@ Camera is required only for Video. Microphone permission is separate; denial per
 
 ## Android compatibility
 
-| Requirement              | SDK 1.2.1                                                                                                                        |
+| Requirement              | SDK 1.2.2                                                                                                                        |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | Minimum Android version  | API 30 (Android 11)                                                                                                              |
 | Consumer compile SDK     | API 37.1 for the starter and UI, API 37 for the runtime and provider contracts                                                                           |
