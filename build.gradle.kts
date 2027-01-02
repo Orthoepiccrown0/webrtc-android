@@ -84,30 +84,61 @@ tasks.register("publishSdkLocally") {
     )
 }
 
-tasks.register<Exec>("sdkApiDump") {
-    group = "verification"
-    description = "Explicitly updates the reviewed public JVM ABI baseline."
-    dependsOn(
-        listOf("sdk-api", "sdk", "sdk-ui", "sdk-firebase", "sdk-starter").map {
-            ":$it:bundleReleaseAar"
-        },
-    )
-    environment("JAVA_HOME", System.getProperty("java.home"))
-    commandLine("python3", "scripts/sdk_api.py", "--update")
+val sdkPython = if (System.getProperty("os.name").startsWith("Windows")) "python" else "python3"
+val metadataTools = configurations.create("metadataTools") { isCanBeConsumed = false }
+
+dependencies {
+    add(metadataTools.name, "org.jetbrains.kotlin:kotlin-metadata-jvm:2.3.21")
+    add(metadataTools.name, "org.ow2.asm:asm-tree:9.9")
 }
 
-tasks.register<Exec>("sdkApiCheck") {
-    group = "verification"
-    description =
-        "Checks public JVM declaration compatibility and rejects native/internal type leaks."
-    dependsOn(
-        listOf("sdk-api", "sdk", "sdk-ui", "sdk-firebase", "sdk-starter").map {
-            ":$it:bundleReleaseAar"
-        },
-    )
-    environment("JAVA_HOME", System.getProperty("java.home"))
-    commandLine("python3", "scripts/sdk_api.py")
+val sdkModules = listOf("sdk-api", "sdk", "sdk-ui", "sdk-firebase", "sdk-starter")
+val kotlinApi =
+    tasks.register<JavaExec>("readKotlinApi") {
+        dependsOn(sdkModules.map { ":$it:bundleReleaseAar" })
+        classpath = metadataTools
+        mainClass.set(file("scripts/KotlinApi.java").absolutePath)
+        args(sdkModules)
+        outputs.file(layout.buildDirectory.file("kotlin.api"))
+        inputs.file("scripts/KotlinApi.java")
+        inputs.files(sdkModules.map { "$it/build/outputs/aar/$it-release.aar" })
+    }
+
+listOf("sdkApiDump", "sdkApiCheck").forEach { taskName ->
+    tasks.register<Exec>(taskName) {
+        group = "verification"
+        description =
+            if (taskName == "sdkApiDump") "Update reviewed JVM and Kotlin declarations."
+            else "Check JVM and Kotlin declarations and reject internal type leaks."
+        dependsOn(kotlinApi)
+        environment("JAVA_HOME", System.getProperty("java.home"))
+        commandLine(sdkPython, "scripts/sdk_api.py")
+        if (taskName == "sdkApiDump") args("--update")
+    }
 }
+
+val versionedGuides =
+    tasks.register<Exec>("renderSdkGuides") {
+        val version = providers.gradleProperty("sdkVersion").get()
+        val destination = layout.buildDirectory.dir("generated/sdk-guides")
+        inputs.property("version", version)
+        inputs.files(
+            "gradle.properties",
+            "README.md",
+            "docs/README.md",
+            "docs/PUBLICATION.md",
+            "scripts/release.py",
+            "scripts/update_sdk_version.py",
+        )
+        outputs.dir(destination)
+        commandLine(
+            sdkPython,
+            "scripts/update_sdk_version.py",
+            "--docs",
+            version,
+            destination.get().asFile,
+        )
+    }
 
 tasks.register("sdkDependencyInventory") {
     group = "verification"
@@ -324,11 +355,14 @@ fun Project.configureSdkPublication() {
             archiveClassifier.set("javadoc")
             from(sdkDocumentation)
             from(
-                rootProject.file("README.md"),
                 rootProject.file("LICENSE"),
                 rootProject.file("NOTICE"),
             )
-            from(rootProject.file("docs")) { into("docs") }
+            from(versionedGuides)
+            from(rootProject.file("docs")) {
+                exclude("README.md", "PUBLICATION.md")
+                into("docs")
+            }
             from(rootProject.file("sdk-ui/licenses")) { into("third-party") }
         }
 

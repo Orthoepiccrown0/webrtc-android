@@ -2,7 +2,7 @@ import java.util.Properties
 
 plugins {
     id("com.android.application") version "9.4.1"
-    id("org.jetbrains.kotlin.plugin.compose") version "2.2.10"
+    id("org.jetbrains.kotlin.plugin.compose") version "2.4.0"
 }
 
 val sdkDefaults = Properties().apply { file("../gradle.properties").inputStream().use { load(it) } }
@@ -13,7 +13,7 @@ val sdkGroup = providers.gradleProperty("sdkGroup").getOrElse(sdkDefaults.getPro
 android {
     ndkVersion = "29.0.14033849"
     namespace = "com.epiccrown.directstream.consumer"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig {
         applicationId = "com.epiccrown.directstream.consumer"
         minSdk = 30

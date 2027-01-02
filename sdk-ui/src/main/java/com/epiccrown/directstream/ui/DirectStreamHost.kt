@@ -12,6 +12,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -57,7 +58,8 @@ fun DirectStreamHost(
     val scope = rememberCoroutineScope()
     val presentation = remember(activity, client) { IncomingCallPresentation(activity, client) }
     val locked by presentation.lockScreenOnly.collectAsStateWithLifecycle()
-    var showCall by remember(client) { mutableStateOf(true) }
+    var hiddenCallId by rememberSaveable(client) { mutableStateOf<String?>(null) }
+    val showCall = hiddenCallId == null || hiddenCallId != state.latestAttempt?.requestId
     var pending by remember(client) { mutableStateOf<PendingCall?>(null) }
     var microphoneDenied by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
@@ -136,7 +138,7 @@ fun DirectStreamHost(
                     error = unsupportedMode
                 else if (code == null || code == state.device?.code) error = invalidCode
                 else {
-                    showCall = true
+                    hiddenCallId = null
                     prepare(PendingCall(code, null, mode))
                 }
             },
@@ -148,8 +150,8 @@ fun DirectStreamHost(
             decline = { presentedCallId?.let { id -> scope.launch { client.decline(id) } } },
             cancel = { presentedCallId?.let { id -> scope.launch { client.cancel(id) } } },
             end = { presentedCallId?.let { id -> scope.launch { client.hangup(id) } } },
-            returnToCall = { showCall = true },
-            backToApp = { showCall = false },
+            returnToCall = { hiddenCallId = null },
+            backToApp = { hiddenCallId = presentedCallId },
             requestIncomingAlerts = {
                 if (Build.VERSION.SDK_INT >= 33)
                     alerts.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -163,7 +165,7 @@ fun DirectStreamHost(
         }
         if (intent.getBooleanExtra("returnToCall", false)) {
             intent.removeExtra("returnToCall")
-            showCall = true
+            hiddenCallId = null
         }
     }
     DisposableEffect(activity, client) {
@@ -197,9 +199,6 @@ fun DirectStreamHost(
         }
     }
     LaunchedEffect(client) { if (client.isActivated) client.activate() }
-    LaunchedEffect(state.latestAttempt?.requestId) {
-        if (state.latestAttempt != null) showCall = true
-    }
     val active =
         state.session is StreamSessionState.Connected ||
             state.session is StreamSessionState.Reconnecting ||

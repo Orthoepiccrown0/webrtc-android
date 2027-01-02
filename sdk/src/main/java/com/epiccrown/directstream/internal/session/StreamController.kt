@@ -535,10 +535,7 @@ class StreamController(
                 if (prefs.getString("room", null) == id) {
                     roomId = id
                     failSession(
-                        error.message
-                            ?: context.getString(
-                                com.epiccrown.directstream.R.string.ds_session_could_not_start_call,
-                            ),
+                        error.callFailure(context.resources).message,
                     )
                 }
                 throw error
@@ -1165,11 +1162,7 @@ class StreamController(
                         if (prefs.getString("room", null) == id) {
                             roomId = id
                             failSession(
-                                error.message
-                                    ?: context.getString(
-                                        com.epiccrown.directstream.R.string
-                                            .ds_session_connection_failed,
-                                    ),
+                                error.callFailure(context.resources).message,
                             )
                         }
                     }
@@ -1309,11 +1302,7 @@ class StreamController(
                                 )
                             else
                                 failSession(
-                                    error.message
-                                        ?: context.getString(
-                                            com.epiccrown.directstream.R.string
-                                                .ds_session_connection_failed,
-                                        ),
+                                    error.callFailure(context.resources).message,
                                 )
                         }
                     }

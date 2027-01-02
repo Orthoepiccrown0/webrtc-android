@@ -1,0 +1,527 @@
+sdk com.epiccrown.directstream.CallEvent class
+sdk com.epiccrown.directstream.CallEvent$CodecChanged class
+sdk com.epiccrown.directstream.CallEvent$CodecChanged constructor(state: com.epiccrown.directstream.api.CallCodecState)
+sdk com.epiccrown.directstream.CallEvent$CodecChanged val state: com.epiccrown.directstream.api.CallCodecState
+sdk com.epiccrown.directstream.CallEvent$Failed class
+sdk com.epiccrown.directstream.CallEvent$Failed constructor(error: com.epiccrown.directstream.api.CallFailure)
+sdk com.epiccrown.directstream.CallEvent$Failed val error: com.epiccrown.directstream.api.CallFailure
+sdk com.epiccrown.directstream.CallEvent$Outcome class
+sdk com.epiccrown.directstream.CallEvent$Outcome constructor(attempt: com.epiccrown.directstream.api.CallAttempt)
+sdk com.epiccrown.directstream.CallEvent$Outcome val attempt: com.epiccrown.directstream.api.CallAttempt
+sdk com.epiccrown.directstream.CallEvent$SessionChanged class
+sdk com.epiccrown.directstream.CallEvent$SessionChanged constructor(session: com.epiccrown.directstream.api.StreamSessionState)
+sdk com.epiccrown.directstream.CallEvent$SessionChanged val session: com.epiccrown.directstream.api.StreamSessionState
+sdk com.epiccrown.directstream.CallResult class
+sdk com.epiccrown.directstream.CallResult$Failure class
+sdk com.epiccrown.directstream.CallResult$Failure constructor(error: com.epiccrown.directstream.api.CallFailure)
+sdk com.epiccrown.directstream.CallResult$Failure val error: com.epiccrown.directstream.api.CallFailure
+sdk com.epiccrown.directstream.CallResult$Success class
+sdk com.epiccrown.directstream.DirectStreamClient class
+sdk com.epiccrown.directstream.DirectStreamClient fun accept(callId: kotlin.String, microphone: kotlin.Boolean = ...): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun activate(): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun activate(participantName: kotlin.String?): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun cancel(callId: kotlin.String): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun configureMicrophone(allowed: kotlin.Boolean): kotlin.Unit
+sdk com.epiccrown.directstream.DirectStreamClient fun deactivate(): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun decline(callId: kotlin.String): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun dismissOutcome(): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun dispose(): kotlin.Unit
+sdk com.epiccrown.directstream.DirectStreamClient fun execute(command: com.epiccrown.directstream.CallCommand): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun flipCamera(callId: kotlin.String): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun handlePush(data: kotlin.collections.Map<kotlin.String, kotlin.String>): com.epiccrown.directstream.api.PushHandlingResult
+sdk com.epiccrown.directstream.DirectStreamClient fun hangup(callId: kotlin.String): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun ownershipProof(): com.epiccrown.directstream.api.ValueResult<com.epiccrown.directstream.api.DeviceOwnershipProof>
+sdk com.epiccrown.directstream.DirectStreamClient fun refreshAudioOutputs(callId: kotlin.String): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun refreshPushToken(token: kotlin.String): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun regenerateCode(): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun returnIntent(): android.content.Intent
+sdk com.epiccrown.directstream.DirectStreamClient fun reviewIncoming(requestId: kotlin.String): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun selectAudioOutput(callId: kotlin.String, output: kotlin.Int): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun setCallScreenVisible(visible: kotlin.Boolean): kotlin.Unit
+sdk com.epiccrown.directstream.DirectStreamClient fun setMuted(callId: kotlin.String, muted: kotlin.Boolean): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun setNextCallCodecs(preferences: com.epiccrown.directstream.api.CallCodecPreferences): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun setVisible(visible: kotlin.Boolean): kotlin.Unit
+sdk com.epiccrown.directstream.DirectStreamClient fun startCall(code: kotlin.String, mode: com.epiccrown.directstream.api.CallMode, microphone: kotlin.Boolean = ...): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun switchCodecs(callId: kotlin.String, preferences: com.epiccrown.directstream.api.CallCodecPreferences): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun updateParticipantName(participantName: kotlin.String?): com.epiccrown.directstream.CallResult
+sdk com.epiccrown.directstream.DirectStreamClient fun updatePushToken(token: kotlin.String): com.epiccrown.directstream.api.PushTokenResult
+sdk com.epiccrown.directstream.DirectStreamClient fun validateIncoming(requestId: kotlin.String): com.epiccrown.directstream.api.PairingRequest?
+sdk com.epiccrown.directstream.DirectStreamClient val callState: kotlinx.coroutines.flow.StateFlow<com.epiccrown.directstream.api.CallState>
+sdk com.epiccrown.directstream.DirectStreamClient val codecs: kotlinx.coroutines.flow.StateFlow<com.epiccrown.directstream.api.CallCodecState>
+sdk com.epiccrown.directstream.DirectStreamClient val configuration: com.epiccrown.directstream.DirectStreamConfiguration
+sdk com.epiccrown.directstream.DirectStreamClient val diagnostics: kotlinx.coroutines.flow.StateFlow<com.epiccrown.directstream.api.StreamStats>
+sdk com.epiccrown.directstream.DirectStreamClient val events: kotlinx.coroutines.flow.SharedFlow<com.epiccrown.directstream.CallEvent>
+sdk com.epiccrown.directstream.DirectStreamClient val isActivated: kotlin.Boolean
+sdk com.epiccrown.directstream.DirectStreamClient val media: kotlinx.coroutines.flow.StateFlow<com.epiccrown.directstream.api.CallMediaState>
+sdk com.epiccrown.directstream.DirectStreamClient val registration: kotlinx.coroutines.flow.StateFlow<com.epiccrown.directstream.api.RegistrationState>
+sdk com.epiccrown.directstream.DirectStreamClient val setup: kotlinx.coroutines.flow.StateFlow<com.epiccrown.directstream.SetupStatus>
+sdk com.epiccrown.directstream.DirectStreamClient val state: kotlinx.coroutines.flow.StateFlow<com.epiccrown.directstream.api.CallSnapshot>
+sdk com.epiccrown.directstream.DirectStreamClient val video: com.epiccrown.directstream.api.CallVideoRenderer
+sdk com.epiccrown.directstream.DirectStreamClient$Companion class
+sdk com.epiccrown.directstream.DirectStreamClient$Companion fun current(): com.epiccrown.directstream.DirectStreamClient
+sdk com.epiccrown.directstream.DirectStreamClient$Companion fun currentOrNull(): com.epiccrown.directstream.DirectStreamClient?
+sdk com.epiccrown.directstream.DirectStreamClient$Companion fun initialize(context: android.content.Context, configuration: com.epiccrown.directstream.DirectStreamConfiguration): com.epiccrown.directstream.DirectStreamClient
+sdk com.epiccrown.directstream.DirectStreamClientKt facade
+sdk com.epiccrown.directstream.DirectStreamClientKt val DIRECT_STREAM_VERSION: kotlin.String
+sdk com.epiccrown.directstream.DirectStreamConfiguration class
+sdk com.epiccrown.directstream.DirectStreamConfiguration constructor(provider: com.epiccrown.directstream.api.CallProvider, appName: kotlin.String = ..., forceRelay: kotlin.Boolean = ..., relayProvider: com.epiccrown.directstream.api.RelayProvider? = ..., notificationIcon: kotlin.Int = ..., returnActivity: java.lang.Class<android.app.Activity>? = ..., codecPreferences: com.epiccrown.directstream.api.CallCodecPreferences = ..., participantName: kotlin.String? = ..., showDebugIdentifiers: kotlin.Boolean = ...)
+sdk com.epiccrown.directstream.DirectStreamConfiguration val appName: kotlin.String
+sdk com.epiccrown.directstream.DirectStreamConfiguration val codecPreferences: com.epiccrown.directstream.api.CallCodecPreferences
+sdk com.epiccrown.directstream.DirectStreamConfiguration val forceRelay: kotlin.Boolean
+sdk com.epiccrown.directstream.DirectStreamConfiguration val notificationIcon: kotlin.Int
+sdk com.epiccrown.directstream.DirectStreamConfiguration val participantName: kotlin.String?
+sdk com.epiccrown.directstream.DirectStreamConfiguration val provider: com.epiccrown.directstream.api.CallProvider
+sdk com.epiccrown.directstream.DirectStreamConfiguration val relayProvider: com.epiccrown.directstream.api.RelayProvider?
+sdk com.epiccrown.directstream.DirectStreamConfiguration val returnActivity: java.lang.Class<android.app.Activity>?
+sdk com.epiccrown.directstream.DirectStreamConfiguration val showDebugIdentifiers: kotlin.Boolean
+sdk com.epiccrown.directstream.InitializationStatus class
+sdk com.epiccrown.directstream.SetupStatus class
+sdk com.epiccrown.directstream.SetupStatus constructor(provider: kotlin.String, configuration: com.epiccrown.directstream.api.ConfigurationCheck, initialization: com.epiccrown.directstream.InitializationStatus, relay: com.epiccrown.directstream.api.RelayReadiness = ..., push: com.epiccrown.directstream.api.PushReadiness = ..., remoteCleanupPending: kotlin.Boolean = ...)
+sdk com.epiccrown.directstream.SetupStatus val configuration: com.epiccrown.directstream.api.ConfigurationCheck
+sdk com.epiccrown.directstream.SetupStatus val initialization: com.epiccrown.directstream.InitializationStatus
+sdk com.epiccrown.directstream.SetupStatus val provider: kotlin.String
+sdk com.epiccrown.directstream.SetupStatus val push: com.epiccrown.directstream.api.PushReadiness
+sdk com.epiccrown.directstream.SetupStatus val relay: com.epiccrown.directstream.api.RelayReadiness
+sdk com.epiccrown.directstream.SetupStatus val remoteCleanupPending: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.AdmissionProvider class
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun approve(id: kotlin.String): kotlin.String
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun cancel(id: kotlin.String): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun create(code: kotlin.String, requestId: kotlin.String): com.epiccrown.directstream.api.PairingRequest
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun create(code: kotlin.String, requestId: kotlin.String, mode: com.epiccrown.directstream.api.CallMode): com.epiccrown.directstream.api.PairingRequest
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun end(roomId: kotlin.String): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun incoming(): com.epiccrown.directstream.api.PairingRequest?
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun incomingEvents(): kotlinx.coroutines.flow.Flow<com.epiccrown.directstream.api.PairingRequest?>
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun register(): com.epiccrown.directstream.api.Device
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun register(participantName: kotlin.String?): com.epiccrown.directstream.api.Device
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun reject(id: kotlin.String): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun requestEvents(id: kotlin.String): kotlinx.coroutines.flow.Flow<com.epiccrown.directstream.api.PairingRequest>
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun reset(): com.epiccrown.directstream.api.Device
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun revoke(): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun sessionActive(roomId: kotlin.String): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun sessionEvents(roomId: kotlin.String): kotlinx.coroutines.flow.Flow<com.epiccrown.directstream.api.SessionStatus>
+sdk-api com.epiccrown.directstream.api.AdmissionProvider fun status(id: kotlin.String, timeoutSeconds: kotlin.Long = ...): com.epiccrown.directstream.api.PairingRequest
+sdk-api com.epiccrown.directstream.api.AudioOutput class
+sdk-api com.epiccrown.directstream.api.AudioOutput constructor(id: kotlin.Int, label: kotlin.String, bluetooth: kotlin.Boolean = ...)
+sdk-api com.epiccrown.directstream.api.AudioOutput val bluetooth: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.AudioOutput val id: kotlin.Int
+sdk-api com.epiccrown.directstream.api.AudioOutput val label: kotlin.String
+sdk-api com.epiccrown.directstream.api.BackendException class
+sdk-api com.epiccrown.directstream.api.BackendException constructor(status: kotlin.Int, message: kotlin.String)
+sdk-api com.epiccrown.directstream.api.BackendException val status: kotlin.Int
+sdk-api com.epiccrown.directstream.api.CallAttempt class
+sdk-api com.epiccrown.directstream.api.CallAttempt constructor(code: kotlin.String?, requestId: kotlin.String, at: kotlin.Long, direction: com.epiccrown.directstream.api.CallDirection, outcome: com.epiccrown.directstream.api.CallOutcome, peerUid: kotlin.String? = ..., peerName: kotlin.String? = ...)
+sdk-api com.epiccrown.directstream.api.CallAttempt val at: kotlin.Long
+sdk-api com.epiccrown.directstream.api.CallAttempt val code: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallAttempt val direction: com.epiccrown.directstream.api.CallDirection
+sdk-api com.epiccrown.directstream.api.CallAttempt val outcome: com.epiccrown.directstream.api.CallOutcome
+sdk-api com.epiccrown.directstream.api.CallAttempt val peerName: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallAttempt val peerUid: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallAttempt val requestId: kotlin.String
+sdk-api com.epiccrown.directstream.api.CallCodecPreferences class
+sdk-api com.epiccrown.directstream.api.CallCodecPreferences constructor(video: com.epiccrown.directstream.api.CodecPolicy = ..., audio: com.epiccrown.directstream.api.CodecPolicy = ...)
+sdk-api com.epiccrown.directstream.api.CallCodecPreferences val audio: com.epiccrown.directstream.api.CodecPolicy
+sdk-api com.epiccrown.directstream.api.CallCodecPreferences val video: com.epiccrown.directstream.api.CodecPolicy
+sdk-api com.epiccrown.directstream.api.CallCodecPreferences$Companion class
+sdk-api com.epiccrown.directstream.api.CallCodecPreferences$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CallCodecPreferences>
+sdk-api com.epiccrown.directstream.api.CallCodecState class
+sdk-api com.epiccrown.directstream.api.CallCodecState constructor(capabilities: com.epiccrown.directstream.api.CodecCapabilities? = ..., capabilitiesFailure: com.epiccrown.directstream.api.CodecFailureReason? = ..., nextCall: com.epiccrown.directstream.api.CallCodecPreferences = ..., active: com.epiccrown.directstream.api.CallCodecPreferences? = ..., requested: com.epiccrown.directstream.api.CallCodecPreferences? = ..., peer: com.epiccrown.directstream.api.CodecEndpoint? = ..., selection: com.epiccrown.directstream.api.CodecSelection? = ..., transactionId: kotlin.String? = ..., phase: com.epiccrown.directstream.api.CodecPhase = ..., failure: com.epiccrown.directstream.api.CodecFailureReason? = ...)
+sdk-api com.epiccrown.directstream.api.CallCodecState val active: com.epiccrown.directstream.api.CallCodecPreferences?
+sdk-api com.epiccrown.directstream.api.CallCodecState val capabilities: com.epiccrown.directstream.api.CodecCapabilities?
+sdk-api com.epiccrown.directstream.api.CallCodecState val capabilitiesFailure: com.epiccrown.directstream.api.CodecFailureReason?
+sdk-api com.epiccrown.directstream.api.CallCodecState val failure: com.epiccrown.directstream.api.CodecFailureReason?
+sdk-api com.epiccrown.directstream.api.CallCodecState val nextCall: com.epiccrown.directstream.api.CallCodecPreferences
+sdk-api com.epiccrown.directstream.api.CallCodecState val peer: com.epiccrown.directstream.api.CodecEndpoint?
+sdk-api com.epiccrown.directstream.api.CallCodecState val phase: com.epiccrown.directstream.api.CodecPhase
+sdk-api com.epiccrown.directstream.api.CallCodecState val requested: com.epiccrown.directstream.api.CallCodecPreferences?
+sdk-api com.epiccrown.directstream.api.CallCodecState val selection: com.epiccrown.directstream.api.CodecSelection?
+sdk-api com.epiccrown.directstream.api.CallCodecState val transactionId: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallDirection class
+sdk-api com.epiccrown.directstream.api.CallFailure class
+sdk-api com.epiccrown.directstream.api.CallFailure constructor(kind: com.epiccrown.directstream.api.FailureKind, message: kotlin.String, codecReason: com.epiccrown.directstream.api.CodecFailureReason? = ..., requiredPermissions: kotlin.collections.List<kotlin.String> = ..., requiresVisibleUnlockedUi: kotlin.Boolean = ...)
+sdk-api com.epiccrown.directstream.api.CallFailure val codecReason: com.epiccrown.directstream.api.CodecFailureReason?
+sdk-api com.epiccrown.directstream.api.CallFailure val kind: com.epiccrown.directstream.api.FailureKind
+sdk-api com.epiccrown.directstream.api.CallFailure val message: kotlin.String
+sdk-api com.epiccrown.directstream.api.CallFailure val requiredPermissions: kotlin.collections.List<kotlin.String>
+sdk-api com.epiccrown.directstream.api.CallFailure val requiresVisibleUnlockedUi: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallMediaState class
+sdk-api com.epiccrown.directstream.api.CallMediaState constructor(microphoneAvailable: kotlin.Boolean = ..., muted: kotlin.Boolean = ..., interrupted: kotlin.Boolean = ..., systemMuted: kotlin.Boolean = ..., localVideoPaused: kotlin.Boolean = ..., remoteVideoPaused: kotlin.Boolean = ..., remoteMuted: kotlin.Boolean? = ..., output: com.epiccrown.directstream.api.AudioOutput? = ..., outputs: kotlin.collections.List<com.epiccrown.directstream.api.AudioOutput> = ...)
+sdk-api com.epiccrown.directstream.api.CallMediaState val interrupted: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallMediaState val localVideoPaused: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallMediaState val microphoneAvailable: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallMediaState val muted: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallMediaState val output: com.epiccrown.directstream.api.AudioOutput?
+sdk-api com.epiccrown.directstream.api.CallMediaState val outputs: kotlin.collections.List<com.epiccrown.directstream.api.AudioOutput>
+sdk-api com.epiccrown.directstream.api.CallMediaState val remoteMuted: kotlin.Boolean?
+sdk-api com.epiccrown.directstream.api.CallMediaState val remoteVideoPaused: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallMediaState val systemMuted: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallMode class
+sdk-api com.epiccrown.directstream.api.CallMode$Companion class
+sdk-api com.epiccrown.directstream.api.CallMode$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CallMode>
+sdk-api com.epiccrown.directstream.api.CallOutcome class
+sdk-api com.epiccrown.directstream.api.CallProvider class
+sdk-api com.epiccrown.directstream.api.CallProvider fun dispose(): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.CallProvider fun validate(): com.epiccrown.directstream.api.ConfigurationCheck
+sdk-api com.epiccrown.directstream.api.CallProvider val admission: com.epiccrown.directstream.api.AdmissionProvider
+sdk-api com.epiccrown.directstream.api.CallProvider val configurationKey: kotlin.Any
+sdk-api com.epiccrown.directstream.api.CallProvider val identity: com.epiccrown.directstream.api.IdentityProvider
+sdk-api com.epiccrown.directstream.api.CallProvider val name: kotlin.String
+sdk-api com.epiccrown.directstream.api.CallProvider val push: com.epiccrown.directstream.api.PushProvider?
+sdk-api com.epiccrown.directstream.api.CallProvider val relay: com.epiccrown.directstream.api.RelayProvider?
+sdk-api com.epiccrown.directstream.api.CallProvider val signaling: com.epiccrown.directstream.api.SignalingProvider
+sdk-api com.epiccrown.directstream.api.CallServiceBridge class
+sdk-api com.epiccrown.directstream.api.CallServiceBridge fun start(microphone: kotlin.Boolean): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.CallServiceBridge fun stop(): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.CallSnapshot class
+sdk-api com.epiccrown.directstream.api.CallSnapshot constructor(codecs: com.epiccrown.directstream.api.CallCodecState = ..., ready: kotlin.Boolean = ..., mode: com.epiccrown.directstream.api.CallMode = ..., latestAttempt: com.epiccrown.directstream.api.CallAttempt? = ..., device: com.epiccrown.directstream.api.Device? = ..., session: com.epiccrown.directstream.api.StreamSessionState = ..., stats: com.epiccrown.directstream.api.StreamStats = ..., busy: kotlin.Boolean = ..., failure: com.epiccrown.directstream.api.CallFailure? = ..., error: kotlin.String? = ..., outcome: kotlin.String? = ..., media: com.epiccrown.directstream.api.CallMediaState = ..., online: kotlin.Boolean = ..., peerDisplayName: kotlin.String? = ..., peerCode: kotlin.String? = ..., showDebugIdentifiers: kotlin.Boolean = ...)
+sdk-api com.epiccrown.directstream.api.CallSnapshot val busy: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallSnapshot val codecs: com.epiccrown.directstream.api.CallCodecState
+sdk-api com.epiccrown.directstream.api.CallSnapshot val device: com.epiccrown.directstream.api.Device?
+sdk-api com.epiccrown.directstream.api.CallSnapshot val error: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallSnapshot val failure: com.epiccrown.directstream.api.CallFailure?
+sdk-api com.epiccrown.directstream.api.CallSnapshot val latestAttempt: com.epiccrown.directstream.api.CallAttempt?
+sdk-api com.epiccrown.directstream.api.CallSnapshot val media: com.epiccrown.directstream.api.CallMediaState
+sdk-api com.epiccrown.directstream.api.CallSnapshot val mode: com.epiccrown.directstream.api.CallMode
+sdk-api com.epiccrown.directstream.api.CallSnapshot val online: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallSnapshot val outcome: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallSnapshot val peerCode: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallSnapshot val peerDisplayName: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallSnapshot val ready: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallSnapshot val session: com.epiccrown.directstream.api.StreamSessionState
+sdk-api com.epiccrown.directstream.api.CallSnapshot val showDebugIdentifiers: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CallSnapshot val stats: com.epiccrown.directstream.api.StreamStats
+sdk-api com.epiccrown.directstream.api.CallState class
+sdk-api com.epiccrown.directstream.api.CallState constructor(session: com.epiccrown.directstream.api.StreamSessionState = ..., mode: com.epiccrown.directstream.api.CallMode = ..., callId: kotlin.String? = ..., latestAttempt: com.epiccrown.directstream.api.CallAttempt? = ..., failure: com.epiccrown.directstream.api.CallFailure? = ..., peerName: kotlin.String? = ..., peerCode: kotlin.String? = ...)
+sdk-api com.epiccrown.directstream.api.CallState val callId: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallState val failure: com.epiccrown.directstream.api.CallFailure?
+sdk-api com.epiccrown.directstream.api.CallState val latestAttempt: com.epiccrown.directstream.api.CallAttempt?
+sdk-api com.epiccrown.directstream.api.CallState val mode: com.epiccrown.directstream.api.CallMode
+sdk-api com.epiccrown.directstream.api.CallState val peerCode: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallState val peerName: kotlin.String?
+sdk-api com.epiccrown.directstream.api.CallState val session: com.epiccrown.directstream.api.StreamSessionState
+sdk-api com.epiccrown.directstream.api.CallVideoRenderer class
+sdk-api com.epiccrown.directstream.api.CallVideoRenderer fun createView(context: android.content.Context, stream: com.epiccrown.directstream.api.VideoStream, mirror: kotlin.Boolean): android.view.View
+sdk-api com.epiccrown.directstream.api.CallVideoRenderer fun releaseView(view: android.view.View): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.CallVideoRenderer fun updateView(view: android.view.View, mirror: kotlin.Boolean): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.CallVideoRenderer val frontCamera: kotlinx.coroutines.flow.StateFlow<kotlin.Boolean>
+sdk-api com.epiccrown.directstream.api.CallVideoRenderer val localAvailable: kotlinx.coroutines.flow.StateFlow<kotlin.Boolean>
+sdk-api com.epiccrown.directstream.api.CallVideoRenderer val remoteAvailable: kotlinx.coroutines.flow.StateFlow<kotlin.Boolean>
+sdk-api com.epiccrown.directstream.api.CodecCapabilities class
+sdk-api com.epiccrown.directstream.api.CodecCapabilities constructor(codecs: kotlin.collections.List<com.epiccrown.directstream.api.CodecCapability> = ...)
+sdk-api com.epiccrown.directstream.api.CodecCapabilities fun find(id: com.epiccrown.directstream.api.CodecId): com.epiccrown.directstream.api.CodecCapability?
+sdk-api com.epiccrown.directstream.api.CodecCapabilities val codecs: kotlin.collections.List<com.epiccrown.directstream.api.CodecCapability>
+sdk-api com.epiccrown.directstream.api.CodecCapabilities$Companion class
+sdk-api com.epiccrown.directstream.api.CodecCapabilities$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecCapabilities>
+sdk-api com.epiccrown.directstream.api.CodecCapability class
+sdk-api com.epiccrown.directstream.api.CodecCapability constructor(codec: com.epiccrown.directstream.api.CodecId, encoding: kotlin.collections.List<com.epiccrown.directstream.api.CodecFormat> = ..., decoding: kotlin.collections.List<com.epiccrown.directstream.api.CodecFormat> = ..., encoderImplementation: com.epiccrown.directstream.api.CodecImplementation = ..., decoderImplementation: com.epiccrown.directstream.api.CodecImplementation = ...)
+sdk-api com.epiccrown.directstream.api.CodecCapability val bidirectional: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CodecCapability val canDecode: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CodecCapability val canEncode: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CodecCapability val codec: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecCapability val decoderImplementation: com.epiccrown.directstream.api.CodecImplementation
+sdk-api com.epiccrown.directstream.api.CodecCapability val decoding: kotlin.collections.List<com.epiccrown.directstream.api.CodecFormat>
+sdk-api com.epiccrown.directstream.api.CodecCapability val encoderImplementation: com.epiccrown.directstream.api.CodecImplementation
+sdk-api com.epiccrown.directstream.api.CodecCapability val encoding: kotlin.collections.List<com.epiccrown.directstream.api.CodecFormat>
+sdk-api com.epiccrown.directstream.api.CodecCapability$Companion class
+sdk-api com.epiccrown.directstream.api.CodecCapability$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecCapability>
+sdk-api com.epiccrown.directstream.api.CodecEndpoint class
+sdk-api com.epiccrown.directstream.api.CodecEndpoint constructor(capabilities: com.epiccrown.directstream.api.CodecCapabilities, preferences: com.epiccrown.directstream.api.CallCodecPreferences, mode: com.epiccrown.directstream.api.CallMode = ...)
+sdk-api com.epiccrown.directstream.api.CodecEndpoint val capabilities: com.epiccrown.directstream.api.CodecCapabilities
+sdk-api com.epiccrown.directstream.api.CodecEndpoint val mode: com.epiccrown.directstream.api.CallMode
+sdk-api com.epiccrown.directstream.api.CodecEndpoint val preferences: com.epiccrown.directstream.api.CallCodecPreferences
+sdk-api com.epiccrown.directstream.api.CodecEndpoint$Companion class
+sdk-api com.epiccrown.directstream.api.CodecEndpoint$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecEndpoint>
+sdk-api com.epiccrown.directstream.api.CodecException class
+sdk-api com.epiccrown.directstream.api.CodecException constructor(reason: com.epiccrown.directstream.api.CodecFailureReason)
+sdk-api com.epiccrown.directstream.api.CodecException val reason: com.epiccrown.directstream.api.CodecFailureReason
+sdk-api com.epiccrown.directstream.api.CodecFailureReason class
+sdk-api com.epiccrown.directstream.api.CodecFailureReason$Companion class
+sdk-api com.epiccrown.directstream.api.CodecFailureReason$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecFailureReason>
+sdk-api com.epiccrown.directstream.api.CodecFormat class
+sdk-api com.epiccrown.directstream.api.CodecFormat constructor(clockRate: kotlin.Int, channels: kotlin.Int? = ..., parameters: kotlin.collections.Map<kotlin.String, kotlin.String> = ...)
+sdk-api com.epiccrown.directstream.api.CodecFormat val channels: kotlin.Int?
+sdk-api com.epiccrown.directstream.api.CodecFormat val clockRate: kotlin.Int
+sdk-api com.epiccrown.directstream.api.CodecFormat val parameters: kotlin.collections.Map<kotlin.String, kotlin.String>
+sdk-api com.epiccrown.directstream.api.CodecFormat$Companion class
+sdk-api com.epiccrown.directstream.api.CodecFormat$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecFormat>
+sdk-api com.epiccrown.directstream.api.CodecId class
+sdk-api com.epiccrown.directstream.api.CodecId constructor(mimeType: kotlin.String)
+sdk-api com.epiccrown.directstream.api.CodecId val mimeType: kotlin.String
+sdk-api com.epiccrown.directstream.api.CodecId val name: kotlin.String
+sdk-api com.epiccrown.directstream.api.CodecId$Companion class
+sdk-api com.epiccrown.directstream.api.CodecId$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecId>
+sdk-api com.epiccrown.directstream.api.CodecId$Companion val AV1: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecId$Companion val H264: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecId$Companion val OPUS: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecId$Companion val VP8: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecId$Companion val VP9: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecId$Companion val auxiliaryCodecs: kotlin.collections.Set<kotlin.String>
+sdk-api com.epiccrown.directstream.api.CodecImplementation class
+sdk-api com.epiccrown.directstream.api.CodecImplementation$Companion class
+sdk-api com.epiccrown.directstream.api.CodecImplementation$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecImplementation>
+sdk-api com.epiccrown.directstream.api.CodecPhase class
+sdk-api com.epiccrown.directstream.api.CodecPolicy class
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Auto class
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Auto fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecPolicy.Auto>
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Companion class
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecPolicy>
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Enforce class
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Enforce constructor(codec: com.epiccrown.directstream.api.CodecId)
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Enforce val codec: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Enforce$Companion class
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Enforce$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecPolicy.Enforce>
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Prefer class
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Prefer constructor(codec: com.epiccrown.directstream.api.CodecId)
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Prefer val codec: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Prefer$Companion class
+sdk-api com.epiccrown.directstream.api.CodecPolicy$Prefer$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecPolicy.Prefer>
+sdk-api com.epiccrown.directstream.api.CodecProposal class
+sdk-api com.epiccrown.directstream.api.CodecProposal constructor(sender: com.epiccrown.directstream.api.CallCodecPreferences, receiver: com.epiccrown.directstream.api.CallCodecPreferences, selection: com.epiccrown.directstream.api.CodecSelection, restartIce: kotlin.Boolean = ..., rollback: kotlin.Boolean = ...)
+sdk-api com.epiccrown.directstream.api.CodecProposal val receiver: com.epiccrown.directstream.api.CallCodecPreferences
+sdk-api com.epiccrown.directstream.api.CodecProposal val restartIce: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CodecProposal val rollback: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.CodecProposal val selection: com.epiccrown.directstream.api.CodecSelection
+sdk-api com.epiccrown.directstream.api.CodecProposal val sender: com.epiccrown.directstream.api.CallCodecPreferences
+sdk-api com.epiccrown.directstream.api.CodecProposal$Companion class
+sdk-api com.epiccrown.directstream.api.CodecProposal$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecProposal>
+sdk-api com.epiccrown.directstream.api.CodecProtocol class
+sdk-api com.epiccrown.directstream.api.CodecProtocol fun decode(value: kotlin.String): com.epiccrown.directstream.api.CodecSignal
+sdk-api com.epiccrown.directstream.api.CodecProtocol fun encode(signal: com.epiccrown.directstream.api.CodecSignal): kotlin.String
+sdk-api com.epiccrown.directstream.api.CodecProtocol val VERSION: kotlin.Int
+sdk-api com.epiccrown.directstream.api.CodecSelection class
+sdk-api com.epiccrown.directstream.api.CodecSelection constructor(video: com.epiccrown.directstream.api.CodecId?, audio: com.epiccrown.directstream.api.CodecId)
+sdk-api com.epiccrown.directstream.api.CodecSelection val audio: com.epiccrown.directstream.api.CodecId
+sdk-api com.epiccrown.directstream.api.CodecSelection val video: com.epiccrown.directstream.api.CodecId?
+sdk-api com.epiccrown.directstream.api.CodecSelection$Companion class
+sdk-api com.epiccrown.directstream.api.CodecSelection$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecSelection>
+sdk-api com.epiccrown.directstream.api.CodecSelector class
+sdk-api com.epiccrown.directstream.api.CodecSelector fun select(sender: com.epiccrown.directstream.api.CodecEndpoint, receiver: com.epiccrown.directstream.api.CodecEndpoint): com.epiccrown.directstream.api.CodecSelection
+sdk-api com.epiccrown.directstream.api.CodecSelector fun validateLocal(capabilities: com.epiccrown.directstream.api.CodecCapabilities, preferences: com.epiccrown.directstream.api.CallCodecPreferences, mode: com.epiccrown.directstream.api.CallMode = ...): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.CodecSignal class
+sdk-api com.epiccrown.directstream.api.CodecSignal constructor(transactionId: kotlin.String, kind: com.epiccrown.directstream.api.CodecSignalKind, endpoint: com.epiccrown.directstream.api.CodecEndpoint? = ..., preferences: com.epiccrown.directstream.api.CallCodecPreferences? = ..., proposal: com.epiccrown.directstream.api.CodecProposal? = ..., failure: com.epiccrown.directstream.api.CodecFailureReason? = ...)
+sdk-api com.epiccrown.directstream.api.CodecSignal val endpoint: com.epiccrown.directstream.api.CodecEndpoint?
+sdk-api com.epiccrown.directstream.api.CodecSignal val failure: com.epiccrown.directstream.api.CodecFailureReason?
+sdk-api com.epiccrown.directstream.api.CodecSignal val kind: com.epiccrown.directstream.api.CodecSignalKind
+sdk-api com.epiccrown.directstream.api.CodecSignal val preferences: com.epiccrown.directstream.api.CallCodecPreferences?
+sdk-api com.epiccrown.directstream.api.CodecSignal val proposal: com.epiccrown.directstream.api.CodecProposal?
+sdk-api com.epiccrown.directstream.api.CodecSignal val transactionId: kotlin.String
+sdk-api com.epiccrown.directstream.api.CodecSignal$Companion class
+sdk-api com.epiccrown.directstream.api.CodecSignal$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecSignal>
+sdk-api com.epiccrown.directstream.api.CodecSignalKind class
+sdk-api com.epiccrown.directstream.api.CodecSignalKind$Companion class
+sdk-api com.epiccrown.directstream.api.CodecSignalKind$Companion fun serializer(): kotlinx.serialization.KSerializer<com.epiccrown.directstream.api.CodecSignalKind>
+sdk-api com.epiccrown.directstream.api.CodecsKt facade
+sdk-api com.epiccrown.directstream.api.CodecsKt fun com.epiccrown.directstream.api.CodecPolicy.codecOrNull(): com.epiccrown.directstream.api.CodecId?
+sdk-api com.epiccrown.directstream.api.ConfigurationCheck class
+sdk-api com.epiccrown.directstream.api.ConfigurationCheck constructor(missing: kotlin.collections.List<kotlin.String> = ..., invalid: kotlin.collections.List<kotlin.String> = ...)
+sdk-api com.epiccrown.directstream.api.ConfigurationCheck val invalid: kotlin.collections.List<kotlin.String>
+sdk-api com.epiccrown.directstream.api.ConfigurationCheck val missing: kotlin.collections.List<kotlin.String>
+sdk-api com.epiccrown.directstream.api.ConfigurationCheck val valid: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.ConnectionType class
+sdk-api com.epiccrown.directstream.api.Device class
+sdk-api com.epiccrown.directstream.api.Device constructor(code: kotlin.String, requestsEnabled: kotlin.Boolean = ..., activeRoomId: kotlin.String? = ..., relayAvailable: kotlin.Boolean? = ..., supportedCallModes: kotlin.collections.Set<com.epiccrown.directstream.api.CallMode> = ..., registrationRevocationSupported: kotlin.Boolean = ..., participantName: kotlin.String? = ...)
+sdk-api com.epiccrown.directstream.api.Device val activeRoomId: kotlin.String?
+sdk-api com.epiccrown.directstream.api.Device val code: kotlin.String
+sdk-api com.epiccrown.directstream.api.Device val participantName: kotlin.String?
+sdk-api com.epiccrown.directstream.api.Device val registrationRevocationSupported: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.Device val relayAvailable: kotlin.Boolean?
+sdk-api com.epiccrown.directstream.api.Device val requestsEnabled: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.Device val supportedCallModes: kotlin.collections.Set<com.epiccrown.directstream.api.CallMode>
+sdk-api com.epiccrown.directstream.api.DeviceCode class
+sdk-api com.epiccrown.directstream.api.DeviceCode fun format(code: kotlin.String): kotlin.String
+sdk-api com.epiccrown.directstream.api.DeviceCode fun normalize(input: kotlin.String): kotlin.String
+sdk-api com.epiccrown.directstream.api.DeviceCode val ALPHABET: kotlin.String
+sdk-api com.epiccrown.directstream.api.DeviceOwnershipProof class
+sdk-api com.epiccrown.directstream.api.DeviceOwnershipProof constructor(value: kotlin.String, provider: kotlin.String, expiresAtMillis: kotlin.Long)
+sdk-api com.epiccrown.directstream.api.DeviceOwnershipProof fun toString(): kotlin.String
+sdk-api com.epiccrown.directstream.api.DeviceOwnershipProof val expiresAtMillis: kotlin.Long
+sdk-api com.epiccrown.directstream.api.DeviceOwnershipProof val provider: kotlin.String
+sdk-api com.epiccrown.directstream.api.DeviceOwnershipProof val value: kotlin.String
+sdk-api com.epiccrown.directstream.api.FailureKind class
+sdk-api com.epiccrown.directstream.api.IceServer class
+sdk-api com.epiccrown.directstream.api.IceServer constructor(urls: kotlin.collections.List<kotlin.String>, username: kotlin.String = ..., credential: kotlin.String = ...)
+sdk-api com.epiccrown.directstream.api.IceServer val credential: kotlin.String
+sdk-api com.epiccrown.directstream.api.IceServer val urls: kotlin.collections.List<kotlin.String>
+sdk-api com.epiccrown.directstream.api.IceServer val username: kotlin.String
+sdk-api com.epiccrown.directstream.api.IdentityProvider class
+sdk-api com.epiccrown.directstream.api.IdentityProvider fun ownershipProof(): com.epiccrown.directstream.api.DeviceOwnershipProof
+sdk-api com.epiccrown.directstream.api.IdentityProvider fun signIn(): kotlin.String
+sdk-api com.epiccrown.directstream.api.MediaMetrics class
+sdk-api com.epiccrown.directstream.api.MediaMetrics constructor(codec: kotlin.String? = ..., bitrateKbps: kotlin.Double? = ..., width: kotlin.Int? = ..., height: kotlin.Int? = ..., fps: kotlin.Double? = ..., packetsLost: kotlin.Long? = ..., droppedFrames: kotlin.Long? = ..., frames: kotlin.Long? = ..., audioLevel: kotlin.Double? = ..., codecProfile: kotlin.String? = ..., implementation: kotlin.String? = ...)
+sdk-api com.epiccrown.directstream.api.MediaMetrics val audioLevel: kotlin.Double?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val bitrateKbps: kotlin.Double?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val codec: kotlin.String?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val codecProfile: kotlin.String?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val droppedFrames: kotlin.Long?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val fps: kotlin.Double?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val frames: kotlin.Long?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val height: kotlin.Int?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val implementation: kotlin.String?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val packetsLost: kotlin.Long?
+sdk-api com.epiccrown.directstream.api.MediaMetrics val width: kotlin.Int?
+sdk-api com.epiccrown.directstream.api.PairingRequest class
+sdk-api com.epiccrown.directstream.api.PairingRequest constructor(requestId: kotlin.String, verificationValue: kotlin.String, expiresAt: kotlin.Long, status: kotlin.String = ..., roomId: kotlin.String? = ..., role: com.epiccrown.directstream.api.Role = ..., peerCode: kotlin.String? = ..., createdAt: kotlin.Long? = ..., mode: com.epiccrown.directstream.api.CallMode = ..., peerName: kotlin.String? = ...)
+sdk-api com.epiccrown.directstream.api.PairingRequest val createdAt: kotlin.Long?
+sdk-api com.epiccrown.directstream.api.PairingRequest val expiresAt: kotlin.Long
+sdk-api com.epiccrown.directstream.api.PairingRequest val mode: com.epiccrown.directstream.api.CallMode
+sdk-api com.epiccrown.directstream.api.PairingRequest val peerCode: kotlin.String?
+sdk-api com.epiccrown.directstream.api.PairingRequest val peerName: kotlin.String?
+sdk-api com.epiccrown.directstream.api.PairingRequest val requestId: kotlin.String
+sdk-api com.epiccrown.directstream.api.PairingRequest val role: com.epiccrown.directstream.api.Role
+sdk-api com.epiccrown.directstream.api.PairingRequest val roomId: kotlin.String?
+sdk-api com.epiccrown.directstream.api.PairingRequest val status: kotlin.String
+sdk-api com.epiccrown.directstream.api.PairingRequest val verificationValue: kotlin.String
+sdk-api com.epiccrown.directstream.api.ParticipantName class
+sdk-api com.epiccrown.directstream.api.ParticipantName fun normalize(value: kotlin.String?): kotlin.String?
+sdk-api com.epiccrown.directstream.api.ProviderKt facade
+sdk-api com.epiccrown.directstream.api.ProviderKt fun kotlin.Throwable.callFailure(): com.epiccrown.directstream.api.CallFailure
+sdk-api com.epiccrown.directstream.api.ProviderKt fun kotlin.Throwable.callFailure(resources: android.content.res.Resources): com.epiccrown.directstream.api.CallFailure
+sdk-api com.epiccrown.directstream.api.PushHandlingResult class
+sdk-api com.epiccrown.directstream.api.PushHandlingResult$Handled class
+sdk-api com.epiccrown.directstream.api.PushHandlingResult$Inactive class
+sdk-api com.epiccrown.directstream.api.PushHandlingResult$RetryableFailure class
+sdk-api com.epiccrown.directstream.api.PushHandlingResult$RetryableFailure constructor(failure: com.epiccrown.directstream.api.CallFailure)
+sdk-api com.epiccrown.directstream.api.PushHandlingResult$RetryableFailure val failure: com.epiccrown.directstream.api.CallFailure
+sdk-api com.epiccrown.directstream.api.PushHandlingResult$Stale class
+sdk-api com.epiccrown.directstream.api.PushHandlingResult$Unrelated class
+sdk-api com.epiccrown.directstream.api.PushProvider class
+sdk-api com.epiccrown.directstream.api.PushProvider fun currentToken(): kotlin.String?
+sdk-api com.epiccrown.directstream.api.PushProvider fun isIncomingMessage(data: kotlin.collections.Map<kotlin.String, kotlin.String>): kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.PushProvider fun registerToken(token: kotlin.String): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.PushReadiness class
+sdk-api com.epiccrown.directstream.api.PushTokenResult class
+sdk-api com.epiccrown.directstream.api.PushTokenResult$Failure class
+sdk-api com.epiccrown.directstream.api.PushTokenResult$Failure constructor(failure: com.epiccrown.directstream.api.CallFailure)
+sdk-api com.epiccrown.directstream.api.PushTokenResult$Failure val failure: com.epiccrown.directstream.api.CallFailure
+sdk-api com.epiccrown.directstream.api.PushTokenResult$Queued class
+sdk-api com.epiccrown.directstream.api.PushTokenResult$Registered class
+sdk-api com.epiccrown.directstream.api.RegistrationPhase class
+sdk-api com.epiccrown.directstream.api.RegistrationState class
+sdk-api com.epiccrown.directstream.api.RegistrationState constructor(phase: com.epiccrown.directstream.api.RegistrationPhase = ..., device: com.epiccrown.directstream.api.Device? = ..., failure: com.epiccrown.directstream.api.CallFailure? = ...)
+sdk-api com.epiccrown.directstream.api.RegistrationState val device: com.epiccrown.directstream.api.Device?
+sdk-api com.epiccrown.directstream.api.RegistrationState val failure: com.epiccrown.directstream.api.CallFailure?
+sdk-api com.epiccrown.directstream.api.RegistrationState val phase: com.epiccrown.directstream.api.RegistrationPhase
+sdk-api com.epiccrown.directstream.api.RelayProvider class
+sdk-api com.epiccrown.directstream.api.RelayProvider fun iceServers(roomId: kotlin.String): com.epiccrown.directstream.api.TurnConfiguration
+sdk-api com.epiccrown.directstream.api.RelayReadiness class
+sdk-api com.epiccrown.directstream.api.Role class
+sdk-api com.epiccrown.directstream.api.Room class
+sdk-api com.epiccrown.directstream.api.Room constructor(roomId: kotlin.String, hostUid: kotlin.String, guestUid: kotlin.String, expiresAt: kotlin.Long, mode: com.epiccrown.directstream.api.CallMode = ...)
+sdk-api com.epiccrown.directstream.api.Room val expiresAt: kotlin.Long
+sdk-api com.epiccrown.directstream.api.Room val guestUid: kotlin.String
+sdk-api com.epiccrown.directstream.api.Room val hostUid: kotlin.String
+sdk-api com.epiccrown.directstream.api.Room val mode: com.epiccrown.directstream.api.CallMode
+sdk-api com.epiccrown.directstream.api.Room val roomId: kotlin.String
+sdk-api com.epiccrown.directstream.api.SessionStatus class
+sdk-api com.epiccrown.directstream.api.SessionStatus constructor(active: kotlin.Boolean, expiresAt: kotlin.Long)
+sdk-api com.epiccrown.directstream.api.SessionStatus val active: kotlin.Boolean
+sdk-api com.epiccrown.directstream.api.SessionStatus val expiresAt: kotlin.Long
+sdk-api com.epiccrown.directstream.api.SignalCandidate class
+sdk-api com.epiccrown.directstream.api.SignalCandidate constructor(id: kotlin.String, sdpMid: kotlin.String?, sdpMLineIndex: kotlin.Int, candidate: kotlin.String)
+sdk-api com.epiccrown.directstream.api.SignalCandidate val candidate: kotlin.String
+sdk-api com.epiccrown.directstream.api.SignalCandidate val id: kotlin.String
+sdk-api com.epiccrown.directstream.api.SignalCandidate val sdpMLineIndex: kotlin.Int
+sdk-api com.epiccrown.directstream.api.SignalCandidate val sdpMid: kotlin.String?
+sdk-api com.epiccrown.directstream.api.SignalDescription class
+sdk-api com.epiccrown.directstream.api.SignalDescription constructor(type: kotlin.String, sdp: kotlin.String, negotiationId: kotlin.String? = ...)
+sdk-api com.epiccrown.directstream.api.SignalDescription val negotiationId: kotlin.String?
+sdk-api com.epiccrown.directstream.api.SignalDescription val sdp: kotlin.String
+sdk-api com.epiccrown.directstream.api.SignalDescription val type: kotlin.String
+sdk-api com.epiccrown.directstream.api.SignalingProvider class
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun candidates(id: kotlin.String, role: com.epiccrown.directstream.api.Role): kotlinx.coroutines.flow.Flow<com.epiccrown.directstream.api.SignalCandidate>
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun codecSignals(id: kotlin.String, role: com.epiccrown.directstream.api.Role): kotlinx.coroutines.flow.Flow<com.epiccrown.directstream.api.CodecSignal>
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun connectionStates(): kotlinx.coroutines.flow.Flow<kotlin.Boolean>
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun descriptions(id: kotlin.String, role: com.epiccrown.directstream.api.Role): kotlinx.coroutines.flow.Flow<com.epiccrown.directstream.api.SignalDescription>
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun ended(id: kotlin.String): kotlinx.coroutines.flow.Flow<kotlin.Boolean>
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun getRoom(id: kotlin.String): com.epiccrown.directstream.api.Room
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun presence(id: kotlin.String, role: com.epiccrown.directstream.api.Role, connected: kotlin.Boolean): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun publishCandidate(id: kotlin.String, role: com.epiccrown.directstream.api.Role, candidate: com.epiccrown.directstream.api.SignalCandidate): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun publishCodecSignal(id: kotlin.String, role: com.epiccrown.directstream.api.Role, signal: com.epiccrown.directstream.api.CodecSignal): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.SignalingProvider fun publishDescription(id: kotlin.String, role: com.epiccrown.directstream.api.Role, description: com.epiccrown.directstream.api.SignalDescription): kotlin.Unit
+sdk-api com.epiccrown.directstream.api.StreamPermissions class
+sdk-api com.epiccrown.directstream.api.StreamPermissions fun required(sdk: kotlin.Int, role: com.epiccrown.directstream.api.Role, mode: com.epiccrown.directstream.api.CallMode = ...): kotlin.collections.List<kotlin.String>
+sdk-api com.epiccrown.directstream.api.StreamPermissions val CAMERA: kotlin.String
+sdk-api com.epiccrown.directstream.api.StreamPermissions val LOCAL_NETWORK: kotlin.String
+sdk-api com.epiccrown.directstream.api.StreamSessionState class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$AwaitingApproval class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$AwaitingApproval constructor(request: com.epiccrown.directstream.api.PairingRequest)
+sdk-api com.epiccrown.directstream.api.StreamSessionState$AwaitingApproval val request: com.epiccrown.directstream.api.PairingRequest
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Connected class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Connected constructor(role: com.epiccrown.directstream.api.Role)
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Connected val role: com.epiccrown.directstream.api.Role
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Failed class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Failed constructor(reason: kotlin.String)
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Failed val reason: kotlin.String
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Idle class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$IncomingRequest class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$IncomingRequest constructor(request: com.epiccrown.directstream.api.PairingRequest)
+sdk-api com.epiccrown.directstream.api.StreamSessionState$IncomingRequest val request: com.epiccrown.directstream.api.PairingRequest
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Negotiating class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$Reconnecting class
+sdk-api com.epiccrown.directstream.api.StreamSessionState$RequestingConnection class
+sdk-api com.epiccrown.directstream.api.StreamStats class
+sdk-api com.epiccrown.directstream.api.StreamStats constructor(videoIn: com.epiccrown.directstream.api.MediaMetrics = ..., videoOut: com.epiccrown.directstream.api.MediaMetrics = ..., audioIn: com.epiccrown.directstream.api.MediaMetrics = ..., audioOut: com.epiccrown.directstream.api.MediaMetrics = ..., transport: com.epiccrown.directstream.api.ConnectionType = ..., rttMs: kotlin.Double? = ..., iceState: kotlin.String = ..., peerState: kotlin.String = ..., sampledAtMs: kotlin.Long = ..., elapsedMs: kotlin.Long = ...)
+sdk-api com.epiccrown.directstream.api.StreamStats val audioIn: com.epiccrown.directstream.api.MediaMetrics
+sdk-api com.epiccrown.directstream.api.StreamStats val audioOut: com.epiccrown.directstream.api.MediaMetrics
+sdk-api com.epiccrown.directstream.api.StreamStats val bitrateKbps: kotlin.Double
+sdk-api com.epiccrown.directstream.api.StreamStats val codec: kotlin.String
+sdk-api com.epiccrown.directstream.api.StreamStats val droppedFrames: kotlin.Long
+sdk-api com.epiccrown.directstream.api.StreamStats val elapsedMs: kotlin.Long
+sdk-api com.epiccrown.directstream.api.StreamStats val fps: kotlin.Double
+sdk-api com.epiccrown.directstream.api.StreamStats val height: kotlin.Int
+sdk-api com.epiccrown.directstream.api.StreamStats val iceState: kotlin.String
+sdk-api com.epiccrown.directstream.api.StreamStats val packetsLost: kotlin.Long
+sdk-api com.epiccrown.directstream.api.StreamStats val peerState: kotlin.String
+sdk-api com.epiccrown.directstream.api.StreamStats val rttMs: kotlin.Double?
+sdk-api com.epiccrown.directstream.api.StreamStats val sampledAtMs: kotlin.Long
+sdk-api com.epiccrown.directstream.api.StreamStats val transport: com.epiccrown.directstream.api.ConnectionType
+sdk-api com.epiccrown.directstream.api.StreamStats val videoIn: com.epiccrown.directstream.api.MediaMetrics
+sdk-api com.epiccrown.directstream.api.StreamStats val videoOut: com.epiccrown.directstream.api.MediaMetrics
+sdk-api com.epiccrown.directstream.api.StreamStats val width: kotlin.Int
+sdk-api com.epiccrown.directstream.api.TurnConfiguration class
+sdk-api com.epiccrown.directstream.api.TurnConfiguration constructor(servers: kotlin.collections.List<com.epiccrown.directstream.api.IceServer>, expiresAt: kotlin.Long)
+sdk-api com.epiccrown.directstream.api.TurnConfiguration val expiresAt: kotlin.Long
+sdk-api com.epiccrown.directstream.api.TurnConfiguration val servers: kotlin.collections.List<com.epiccrown.directstream.api.IceServer>
+sdk-api com.epiccrown.directstream.api.ValueResult class
+sdk-api com.epiccrown.directstream.api.ValueResult$Failure class
+sdk-api com.epiccrown.directstream.api.ValueResult$Failure constructor(failure: com.epiccrown.directstream.api.CallFailure)
+sdk-api com.epiccrown.directstream.api.ValueResult$Failure val failure: com.epiccrown.directstream.api.CallFailure
+sdk-api com.epiccrown.directstream.api.ValueResult$Success class
+sdk-api com.epiccrown.directstream.api.ValueResult$Success constructor(value: T1)
+sdk-api com.epiccrown.directstream.api.ValueResult$Success val value: T1
+sdk-api com.epiccrown.directstream.api.VideoStream class
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration class
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration constructor(projectId: kotlin.String, applicationId: kotlin.String, apiKey: kotlin.String, databaseUrl: kotlin.String, senderId: kotlin.String, workerUrl: kotlin.String)
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration val apiKey: kotlin.String
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration val applicationId: kotlin.String
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration val databaseUrl: kotlin.String
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration val projectId: kotlin.String
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration val senderId: kotlin.String
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration val workerUrl: kotlin.String
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider class
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider constructor(context: android.content.Context, configuration: com.epiccrown.directstream.firebase.FirebaseWorkerConfiguration)
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider fun validate(): com.epiccrown.directstream.api.ConfigurationCheck
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider val admission: com.epiccrown.directstream.api.AdmissionProvider
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider val configurationKey: kotlin.Any
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider val identity: com.epiccrown.directstream.api.IdentityProvider
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider val name: kotlin.String
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider val push: com.epiccrown.directstream.api.PushProvider
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider val relay: com.epiccrown.directstream.api.RelayProvider
+sdk-firebase com.epiccrown.directstream.firebase.FirebaseWorkerProvider val signaling: com.epiccrown.directstream.api.SignalingProvider
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi class
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val accept: kotlin.Function0<kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val backToApp: kotlin.Function0<kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val cancel: kotlin.Function0<kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val decline: kotlin.Function0<kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val end: kotlin.Function0<kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val requestIncomingAlerts: kotlin.Function0<kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val returnToCall: kotlin.Function0<kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamCallUi val startCall: kotlin.Function2<kotlin.String, com.epiccrown.directstream.api.CallMode, kotlin.Unit>
+sdk-ui com.epiccrown.directstream.ui.DirectStreamHostKt facade
+sdk-ui com.epiccrown.directstream.ui.DirectStreamHostKt fun DirectStreamHost(client: com.epiccrown.directstream.DirectStreamClient, modifier: androidx.compose.ui.Modifier = ..., callContent: kotlin.Function1<com.epiccrown.directstream.ui.DirectStreamCallUi, kotlin.Unit>? = ..., content: kotlin.Function1<com.epiccrown.directstream.ui.DirectStreamCallUi, kotlin.Unit>): kotlin.Unit
+sdk-ui com.epiccrown.directstream.ui.DirectStreamUiKt facade
+sdk-ui com.epiccrown.directstream.ui.DirectStreamUiKt fun DirectStreamCallFlow(client: com.epiccrown.directstream.DirectStreamClient, onAccept: kotlin.Function0<kotlin.Unit>, onIdle: kotlin.Function0<kotlin.Unit>, onBack: kotlin.Function0<kotlin.Unit>? = ...): kotlin.Unit
+sdk-ui com.epiccrown.directstream.ui.DirectStreamUiKt fun DirectStreamInCall(client: com.epiccrown.directstream.DirectStreamClient, onBack: kotlin.Function0<kotlin.Unit>? = ...): kotlin.Unit
+sdk-ui com.epiccrown.directstream.ui.DirectStreamUiKt fun DirectStreamIncoming(client: com.epiccrown.directstream.DirectStreamClient, onAccept: kotlin.Function0<kotlin.Unit>, onDecline: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+sdk-ui com.epiccrown.directstream.ui.DirectStreamUiKt fun DirectStreamSampleTheme(content: kotlin.Function0<kotlin.Unit>): kotlin.Unit
+sdk-ui com.epiccrown.directstream.ui.DirectStreamUiKt fun DirectStreamVideo(client: com.epiccrown.directstream.DirectStreamClient, stream: com.epiccrown.directstream.api.VideoStream, modifier: androidx.compose.ui.Modifier = ..., mirror: kotlin.Boolean = ...): kotlin.Unit
+sdk-ui com.epiccrown.directstream.ui.DirectStreamUiKt fun DirectStreamWaiting(client: com.epiccrown.directstream.DirectStreamClient, onCancel: kotlin.Function0<kotlin.Unit>): kotlin.Unit

@@ -110,6 +110,9 @@ public final class com.epiccrown.directstream.DirectStreamClient {
   public final java.lang.Object dispose(kotlin.coroutines.Continuation<? super kotlin.Unit>);
   public com.epiccrown.directstream.DirectStreamClient(android.content.Context, com.epiccrown.directstream.DirectStreamConfiguration, kotlin.jvm.internal.DefaultConstructorMarker);
 }
+public final class com.epiccrown.directstream.DirectStreamClientKt {
+  public static final java.lang.String DIRECT_STREAM_VERSION;
+}
 public final class com.epiccrown.directstream.DirectStreamConfiguration {
   public com.epiccrown.directstream.DirectStreamConfiguration(com.epiccrown.directstream.api.CallProvider, java.lang.String, boolean, com.epiccrown.directstream.api.RelayProvider, int, java.lang.Class<? extends android.app.Activity>, com.epiccrown.directstream.api.CallCodecPreferences, java.lang.String, boolean);
   public com.epiccrown.directstream.DirectStreamConfiguration(com.epiccrown.directstream.api.CallProvider, java.lang.String, boolean, com.epiccrown.directstream.api.RelayProvider, int, java.lang.Class, com.epiccrown.directstream.api.CallCodecPreferences, java.lang.String, boolean, int, kotlin.jvm.internal.DefaultConstructorMarker);

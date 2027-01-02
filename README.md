@@ -36,7 +36,7 @@ dependencyResolutionManagement {
 }
 ```
 
-Then add this to your Compose-enabled application module (`minSdk = 30`, `compileSdk = 37`):
+For the starter or Compose UI, install Android SDK Platform 37.1 and configure your application module with API 30 as the minimum device version.
 
 ```kotlin
 dependencies {
@@ -305,7 +305,7 @@ Then add the SDK and the host's push/coroutine dependencies:
 
 ```kotlin
 android {
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
     defaultConfig { minSdk = 30 }
     buildFeatures { compose = true }
 }
@@ -313,7 +313,7 @@ android {
 dependencies {
     implementation("io.github.orthoepiccrown0:directstream:1.2.0")
     // These versions match this repository; align with your application's dependency policy.
-    implementation(platform("com.google.firebase:firebase-bom:34.7.0"))
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
     implementation("com.google.firebase:firebase-messaging")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
@@ -524,9 +524,9 @@ Camera is required only for Video. Microphone permission is separate; denial per
 | Requirement              | SDK 1.2.0                                                                                                                        |
 | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
 | Minimum Android version  | API 30 (Android 11)                                                                                                              |
-| Consumer compile SDK     | API 37 minimum, declared in the published AAR metadata                                                                           |
+| Consumer compile SDK     | API 37.1 for the starter and UI, API 37 for the runtime and provider contracts                                                                           |
 | Native ABIs              | `arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64` from WebRTC `1.3.9`                                                                  |
-| Verified build toolchain | AGP `9.4.1`, Gradle `9.6.0`, daemon JDK `25`, Kotlin/Compose plugin `2.2.10`, NDK `29.0.14033849`                                |
+| SDK build toolchain | AGP `9.4.1`, Gradle `9.6.0`, daemon JDK `25`, Kotlin/Compose plugin `2.4.0`, NDK `29.0.14033849`                                |
 | JVM bytecode target      | Java 11                                                                                                                          |
 | Release shrinking        | Dependency consumer rules merge automatically, including WebRTC JNI preservation; no extra host package-wide keep rules required |
 
@@ -558,6 +558,8 @@ All three APIs return `CallResult`: handle typed failures and retry when appropr
 
 On logout, await `calls.deactivate()`. This clears the current session, peer details and terminal messages. A resumed host can activate the next account without leaving the screen. Local calling and the stored name are cleared before remote cleanup; `CleanupPending` means the server association remains until connectivity/retry permits revocation. Fresh activation must complete that revocation first. Clearing only the display label with `updateParticipantName(null)` does not log out or revoke calling access. Retained call snapshots/history are not erased by clearing the registration label.
 
+Use `updatePushToken(token)` whenever the installation token changes, including before activation. `Queued` means the token is saved locally. `Registered` means the current registration acknowledged it. Logout clears that acknowledgment and keeps the latest installation token for the next activation. The compatibility method `refreshPushToken(token)` requires active calling and reports success only after registration.
+
 Your host must separately remove its authenticated user-to-device mapping on its own server, and retain/retry that removal if offline. Do not represent an SDK display name as proof of user identity. The [compiled lifecycle adapter](integration-consumer/src/main/java/com/epiccrown/directstream/consumer/CallingActions.kt) below includes `onLogin`, `onProfileNameChanged` and `onLogout` methods for this flow.
 
 ### Associate a device with your user securely
@@ -572,7 +574,17 @@ Requests expire after five minutes. Both participants are reserved during pendin
 
 Audio calls never request/create camera capture or enforce video codecs. Video calls support two-way video/audio and microphone-denied receive-only audio. Default controls provide mute, audio output, flip camera and end; there is no live Audio-to-Video upgrade.
 
-While an established call is backgrounded or locked, audio/signaling continue and camera transmission pauses. Returning to the visible call screen resumes video. Back from waiting cancels; Back from incoming declines; Back from an established call returns to host content with a return banner. Dialogs do not pause capture. Process restoration never automatically resumes media. Incoming pushes, terminal events and acceptance all revalidate server state; cancellation/expiry dismiss alerts rather than reopen them.
+### Navigation and camera visibility
+
+| Action in `DirectStreamHost` | Result |
+| --- | --- |
+| Back while waiting or ringing | Cancels an outgoing request or declines an incoming one. |
+| Back during negotiation or a connected call | Returns to host content and pauses camera capture. Use **Return to call** to reopen the same call. |
+| Rotate while the call is hidden | Keeps the call hidden. A new call opens normally. |
+| Lock the device or background an established call | Keeps audio and signaling active. Video resumes only when the call screen is visible, the device is unlocked and camera permission is available. |
+| Deny a required permission while answering | Shows an explanation and a retry action on the incoming screen. |
+
+A process restart never resumes media automatically. The SDK revalidates incoming requests before starting a call.
 
 Wake/full-screen presentation requires notification permission, an alerting incoming channel and applicable full-screen access. Android normally presents a heads-up notification while unlocked. A valid locked-device call can wake/show over the lock screen when allowed; acceptance and unlock are still required before capture. DND, OS/OEM restrictions and FCM delivery apply. See [Android full-screen changes](https://developer.android.com/about/versions/14/behavior-changes-14).
 
@@ -661,15 +673,15 @@ Capture `callState.callId` when rendering a control. It becomes null when the se
 
 Cancellation dismisses the local request immediately after the cancellation attempt. If the server cannot confirm cancellation, the SDK returns a failure and retains the request for reconciliation on reconnect or initialization. Show the failure instead of announcing that the other device has stopped ringing.
 
-For custom interfaces use `startCall(code, mode, microphone)`, `accept(callId, microphone)`, `decline(callId)`, `cancel(callId)`, `hangup(callId)`, `setMuted(callId, muted)`, `selectAudioOutput(callId, outputId)` and `flipCamera(callId)`. Bind actions to the displayed `callState.callId`; stale identifiers fail instead of acting on a replacement call. Commands return typed `CallResult` failures; permission failures carry requirements for the host to satisfy before retrying. Never claim microphone availability without its actual permission.
+Use the commands in [Stable call operations](#stable-call-operations) and pass the same ID to `setMuted`, `selectAudioOutput` and `flipCamera`. Call `dismissOutcome()` to clear terminal feedback. Display `CallFailure.message` and use `CallFailure.kind` for program logic. Grant the listed permissions before retrying.
 
-`dismissOutcome()` clears retained terminal feedback. `setVisible`, `setCallScreenVisible` and `configureMicrophone` are lifecycle/media inputs for custom adapters. `execute(CallCommand)` is library plumbing; hosts should use the scoped public functions above.
+### Custom video and lifecycle
 
-Theme the default host with your Material theme, replace its `callContent` slot, or use individual `DirectStreamIncoming`, `DirectStreamWaiting` and `DirectStreamInCall` composables and the renderer abstraction. Hosts omitting `DirectStreamHost` must supply equivalent permission, notification-intent, lifecycle and unlock orchestration. Native WebRTC objects are private. See [architecture/provider contracts](docs/ARCHITECTURE.md).
+Use `DirectStreamHost(callContent = …)` to replace the call UI while retaining permission and lifecycle handling. With custom navigation outside the host, forward activity visibility to `setVisible` and call screen visibility to `setCallScreenVisible`. Send `false` as soon as the screen is hidden, including during negotiation. Your host also owns unlock, notification intents and permission requests.
 
-Use `updatePushToken(token)` whenever the installation token changes, including before activation. `Queued` means the token is saved locally. `Registered` means the current registration acknowledged it. Logout clears that acknowledgment and keeps the latest installation token for the next activation. The compatibility method `refreshPushToken(token)` requires active calling and reports success only after registration.
+`DirectStreamVideo(client, stream, modifier, mirror)` can switch between `VideoStream.LOCAL` and `VideoStream.REMOTE` in the same Compose slot. Mount at most one view per stream per client. A second view of the same stream replaces the first sink. Native WebRTC objects remain private. See [provider contracts](docs/ARCHITECTURE.md).
 
-For logout deactivate first. For permanent feature teardown, remove video composables and call suspending `calls.dispose()` from an owned scope. Do not dispose on rotation, backgrounding or routine navigation. Failed remote cleanup is persisted for reconciliation rather than reported as completed.
+For permanent feature teardown, remove video composables and call suspending `calls.dispose()` from an owned scope. Do not dispose on rotation, backgrounding or routine navigation. Failed remote cleanup is persisted for reconciliation rather than reported as completed.
 
 ## Codecs, TURN and diagnostics
 

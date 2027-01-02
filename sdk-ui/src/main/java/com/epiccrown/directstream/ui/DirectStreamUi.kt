@@ -2,7 +2,6 @@ package com.epiccrown.directstream.ui
 
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.epiccrown.directstream.*
 import com.epiccrown.directstream.api.*
@@ -56,12 +55,7 @@ fun DirectStreamVideo(
     modifier: Modifier = Modifier,
     mirror: Boolean = false,
 ) {
-    AndroidView(
-        modifier = modifier,
-        factory = { client.video.createView(it, stream, mirror) },
-        update = { client.video.updateView(it, mirror) },
-        onRelease = { client.video.releaseView(it) },
-    )
+    VideoSurface(client.video, stream, modifier, mirror)
 }
 
 /**
