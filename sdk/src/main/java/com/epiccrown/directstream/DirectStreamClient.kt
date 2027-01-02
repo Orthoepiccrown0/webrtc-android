@@ -184,7 +184,7 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                 CallState(
                     value.session,
                     value.mode,
-                    value.latestAttempt?.requestId,
+                    value.controlId(),
                     value.latestAttempt,
                     value.failure,
                     value.peerDisplayName,
@@ -392,7 +392,16 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
         return execute(CallCommand.Request(code, microphone, mode))
     }
 
-    private fun matches(id: String) = state.value.latestAttempt?.requestId == id
+    private fun CallSnapshot.controlId(): String? =
+        when (val current = session) {
+            is StreamSessionState.IncomingRequest -> current.request.requestId
+            is StreamSessionState.AwaitingApproval -> current.request.requestId
+            StreamSessionState.Idle,
+            is StreamSessionState.Failed -> null
+            else -> latestAttempt?.requestId
+        }
+
+    private fun matches(id: String) = state.value.controlId() == id
 
     /** Accept the displayed incoming request; observe [callState] for media connection progress. */
     suspend fun accept(callId: String, microphone: Boolean = false): CallResult =
@@ -783,25 +792,32 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                 when (command) {
                     is CallCommand.SetNextCallCodecs ->
                         uiRepository.setNextCallCodecs(command.preferences)
-                    is CallCommand.SwitchCodecs -> uiRepository.switchCodecs(command.preferences)
+                    is CallCommand.SwitchCodecs ->
+                        uiRepository.switchCodecs(command.preferences, expectedCallId)
                     CallCommand.Register -> uiRepository.initialize()
                     CallCommand.ResetCode -> uiRepository.resetCode()
-                    is CallCommand.Request -> {
-                        uiRepository.configureMode(command.mode)
-                        uiRepository.configureMicrophone(command.microphone)
-                        uiRepository.requestConnection(command.code)
-                    }
-                    is CallCommand.Accept -> {
-                        uiRepository.configureMicrophone(command.microphone)
-                        uiRepository.approveConnection()
-                    }
-                    CallCommand.Decline -> uiRepository.rejectRequest(requestAtDispatch)
-                    CallCommand.Cancel -> uiRepository.cancelRequest(requestAtDispatch)
-                    CallCommand.Hangup -> uiRepository.disconnect()
-                    is CallCommand.Mute -> uiRepository.setMuted(command.muted)
-                    CallCommand.FlipCamera -> uiRepository.switchCamera()
-                    is CallCommand.AudioOutput -> uiRepository.selectAudioOutput(command.id)
-                    CallCommand.RefreshAudioOutputs -> uiRepository.refreshAudioOutputs()
+                    is CallCommand.Request ->
+                        uiRepository.requestConnection(
+                            command.code,
+                            command.mode,
+                            command.microphone,
+                        )
+                    is CallCommand.Accept ->
+                        uiRepository.approveConnection(
+                            expectedCallId ?: requestAtDispatch,
+                            command.microphone,
+                        )
+                    CallCommand.Decline ->
+                        uiRepository.rejectRequest(expectedCallId ?: requestAtDispatch)
+                    CallCommand.Cancel ->
+                        uiRepository.cancelRequest(expectedCallId ?: requestAtDispatch)
+                    CallCommand.Hangup -> uiRepository.disconnect(expectedCallId)
+                    is CallCommand.Mute -> uiRepository.setMuted(command.muted, expectedCallId)
+                    CallCommand.FlipCamera -> uiRepository.switchCamera(expectedCallId)
+                    is CallCommand.AudioOutput ->
+                        uiRepository.selectAudioOutput(command.id, expectedCallId)
+                    CallCommand.RefreshAudioOutputs ->
+                        uiRepository.refreshAudioOutputs(expectedCallId)
                     is CallCommand.ReviewIncoming ->
                         uiRepository.reviewNotification(command.requestId)
                 }
@@ -814,6 +830,15 @@ private constructor(context: Context, val configuration: DirectStreamConfigurati
                         )
                     }
                 state.value.failure?.let { fail(it) } ?: CallResult.Success
+            } catch (_: com.epiccrown.directstream.internal.session.CancellationPendingException) {
+                fail(
+                    CallFailure(
+                        FailureKind.UNAVAILABLE,
+                        context.getString(R.string.ds_cancellation_pending),
+                    ),
+                )
+            } catch (_: com.epiccrown.directstream.internal.session.StaleCallException) {
+                staleCall()
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {

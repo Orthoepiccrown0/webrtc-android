@@ -18,6 +18,7 @@ interface StreamRepository {
 
     suspend fun switchCodecs(
         preferences: com.epiccrown.directstream.api.CallCodecPreferences,
+        expectedId: String? = null,
     ) {
         throw com.epiccrown.directstream.api.CodecException(
             com.epiccrown.directstream.api.CodecFailureReason.NO_ACTIVE_CALL,
@@ -36,9 +37,13 @@ interface StreamRepository {
 
     suspend fun suspendRegistration() {}
 
-    suspend fun requestConnection(code: String)
+    suspend fun requestConnection(
+        code: String,
+        mode: com.epiccrown.directstream.api.CallMode,
+        microphone: Boolean,
+    )
 
-    suspend fun approveConnection()
+    suspend fun approveConnection(expectedId: String? = null, microphone: Boolean = false)
 
     suspend fun rejectRequest(requestId: String?) = rejectConnection()
 
@@ -50,9 +55,9 @@ interface StreamRepository {
 
     suspend fun dismissOutcome() {}
 
-    suspend fun disconnect()
+    suspend fun disconnect(expectedId: String? = null)
 
-    suspend fun switchCamera()
+    suspend fun switchCamera(expectedId: String? = null)
 
     suspend fun removeRecent(id: String) {}
 
@@ -62,11 +67,11 @@ interface StreamRepository {
 
     fun configureMicrophone(allowed: Boolean) {}
 
-    suspend fun setMuted(muted: Boolean) {}
+    suspend fun setMuted(muted: Boolean, expectedId: String? = null) {}
 
-    suspend fun selectAudioOutput(id: Int) {}
+    suspend fun selectAudioOutput(id: Int, expectedId: String? = null) {}
 
-    suspend fun refreshAudioOutputs() {}
+    suspend fun refreshAudioOutputs(expectedId: String? = null) {}
 
     suspend fun reviewNotification(requestId: String) {}
 

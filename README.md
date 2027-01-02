@@ -653,6 +653,12 @@ class CallingActions(
 
 A locally valid configuration is not successful cloud initialization. Likewise `PushReadiness.Queued` is not registered push and `RelayReadiness.DirectOnly` is not relay readiness.
 
+### Custom call controls
+
+Capture `callState.callId` when rendering a control. It becomes null when the session is idle or failed. Use the attempt for history only. If a command returns `FailureKind.EXPIRED`, refresh the controls from current state. Never retry against another call ID.
+
+Cancellation dismisses the local request immediately after the cancellation attempt. If the server cannot confirm cancellation, the SDK returns a failure and retains the request for reconciliation on reconnect or initialization. Show the failure instead of announcing that the other device has stopped ringing.
+
 For custom interfaces use `startCall(code, mode, microphone)`, `accept(callId, microphone)`, `decline(callId)`, `cancel(callId)`, `hangup(callId)`, `setMuted(callId, muted)`, `selectAudioOutput(callId, outputId)` and `flipCamera(callId)`. Bind actions to the displayed `callState.callId`; stale identifiers fail instead of acting on a replacement call. Commands return typed `CallResult` failures; permission failures carry requirements for the host to satisfy before retrying. Never claim microphone availability without its actual permission.
 
 `dismissOutcome()` clears retained terminal feedback. `setVisible`, `setCallScreenVisible` and `configureMicrophone` are lifecycle/media inputs for custom adapters. `execute(CallCommand)` is library plumbing; hosts should use the scoped public functions above.

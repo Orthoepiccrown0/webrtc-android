@@ -414,10 +414,6 @@ class WebRtcClient(
             peer!!.setBitrate(300_000, 2_000_000, 3_000_000)
             if (mode == CallMode.Video)
                 run {
-                    if (!initialVideoPaused)
-                        check(allowVideoCapture()) {
-                            "Open the call screen to start camera capture."
-                        }
                     val enumerator = Camera2Enumerator(context)
                     val name =
                         enumerator.deviceNames.firstOrNull { enumerator.isFrontFacing(it) }
@@ -486,15 +482,15 @@ class WebRtcClient(
                     source = factory.createVideoSource(false)
                     helper = SurfaceTextureHelper.create("stream-camera", eglContext)
                     capturer!!.initialize(helper, context, source!!.capturerObserver)
-                    if (!initialVideoPaused) {
-                        check(allowVideoCapture()) {
-                            "Open the call screen to start camera capture."
-                        }
+                    captureAllowed = allowVideoCapture
+                    val paused = initialVideoPaused || !allowVideoCapture()
+                    _media.value = _media.value.copy(localVideoPaused = paused)
+                    if (!paused) {
                         capturer!!.startCapture(1280, 720, 30)
                         Timber.tag("WebRtc").i("Camera capture requested: 1280x720 at 30 FPS")
                     }
                     localTrack = factory.createVideoTrack("camera-video", source)
-                    localTrack?.setEnabled(!initialVideoPaused)
+                    localTrack?.setEnabled(!paused)
                     displayTrack(VideoFeed.LOCAL, localTrack)
                 }
             if (role == Role.SENDER) {
@@ -989,8 +985,11 @@ class WebRtcClient(
 
     suspend fun refreshAudioOutputs() = withContext(dispatcher) { audioRouting?.refresh() }
 
-    suspend fun setVideoPaused(paused: Boolean) =
+    private var captureAllowed: () -> Boolean = { false }
+
+    suspend fun updateVideoVisibility() =
         withContext(dispatcher) {
+            val paused = !captureAllowed()
             if (
                 callMode == CallMode.Audio ||
                     peer == null ||
@@ -1129,6 +1128,7 @@ class WebRtcClient(
         generation++
         displayTrack(VideoFeed.LOCAL, null)
         displayTrack(VideoFeed.REMOTE, null)
+        captureAllowed = { false }
         capturer?.let {
             runCatching { it.stopCapture() }
             it.dispose()
