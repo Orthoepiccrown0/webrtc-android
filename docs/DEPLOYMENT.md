@@ -4,6 +4,22 @@ The default provider uses a customer-owned Cloudflare Worker/D1 database and Fir
 
 Follow [README → Configure the services](../README.md#configure-the-services) for fresh provisioning, Firebase rules, D1 schema/ready initialization and the first Worker deployment. Existing configured services can be reused. The supported setup initializes an empty D1 database with `worker/migrations/0001_coordination.sql`; there is no Firebase-export import or legacy cutover command.
 
+## First deployment shortcuts
+
+[Firebase project and rules](../README.md#1-firebase) · [Worker credential](../README.md#create-the-worker-credential) · [D1 creation](../README.md#create-the-database) · [First deploy](../README.md#deploy-with-the-private-credential) · [Setup diagnostics](../README.md#3-setup-diagnostics)
+
+The Android app and Worker must use the same Firebase project and Realtime Database instance. Keep `google-services.json` in the Android app module and store the private service account JSON as a Worker secret. After deployment, [configure the Android resources](../README.md#connect-your-app-to-firebase) with the database URL and the Worker origin without `/v1`.
+
+### Optional Firebase CLI deployment
+
+For a fresh default database, you can publish the supplied rules from the repository root instead of using the console. Replace `YOUR_PROJECT_ID` and confirm which instance is targeted. The root `firebase.json` points to `firebase/database.rules.json`. Deploying replaces the remote rules, so merge any existing policies first. For a non-default instance, use the rules editor for that specific database or configure an explicit CLI target.
+
+```sh
+npm --prefix firebase ci
+./firebase/node_modules/.bin/firebase login
+./firebase/node_modules/.bin/firebase deploy --only database --project YOUR_PROJECT_ID
+```
+
 ## Configuration reference
 
 Edit `worker/wrangler.toml` for the intended account/environment. Its checked-in `webrtc-pairing` name is the existing demonstration deployment; changing it creates/selects a different Worker and endpoint.
@@ -33,9 +49,8 @@ Never place service-account JSON, TURN master tokens or private signing keys in 
 From `worker/`, after `npm ci`:
 
 ```sh
-npx wrangler d1 migrations apply directstream-coordination --local
-npx wrangler d1 execute directstream-coordination --local \
-  --command "INSERT INTO service_metadata (key, value) VALUES ('ready', '1');"
+npx wrangler d1 migrations apply COORDINATION_DB --local
+npx wrangler d1 execute COORDINATION_DB --local --command "INSERT INTO service_metadata (key, value) VALUES ('ready', '1');"
 npm run dev
 ```
 

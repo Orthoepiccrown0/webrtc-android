@@ -1,6 +1,6 @@
 # DirectStream Android SDK wiki
 
-[Install the SDK](../../README.md#quick-start) · [Configure Firebase and the Worker](../DEPLOYMENT.md) · [Troubleshooting](../../README.md#troubleshooting) · [All guides](../README.md)
+[Install the SDK](../../README.md#quick-start) · [Configure Firebase and the Worker](../../README.md#configure-the-services) · [Troubleshooting](../../README.md#troubleshooting) · [All guides](../README.md)
 
 **Adding calls to an app that already uses Firebase?** Keep your existing messaging service. [Follow the shared FCM setup](Firebase.md) to forward the installation token and route incoming calls without dropping your other messages.
 

@@ -23,7 +23,15 @@ Approved one-to-one audio and video calls for Android **API 30+**, with a ready-
 
 ## Quick start
 
-This is an Android library, initialized once by your application. **`calls` is a `DirectStreamClient` instance**, not a separate service or an object created for each screen.
+Start by making an audio call between two Android installations. The starter needs a Firebase project and a deployed Cloudflare Worker with a D1 database. Adding the Maven dependency does not provision them.
+
+| Starting point | First step |
+| --- | --- |
+| New backend | [Set up Firebase and Cloudflare](#configure-the-services) once. Return here with the Android `google-services.json`, Realtime Database URL and Worker URL. |
+| Existing DirectStream backend | Register your Android application ID in the same Firebase project. Get the two URLs from the backend owner, then start below. Leave the existing rules, D1 database and Worker in place. |
+| Running the repository demo | Follow [Run the showcase](#run-the-showcase). The showcase reads its own configuration files. Its screen gallery works without a backend. |
+
+The examples below assume a Compose app with a `ComponentActivity`, Material 3 and lifecycle-aware Compose collection. `calls` is the one `DirectStreamClient` your application owns.
 
 ### 1. Install the SDK
 
@@ -38,19 +46,61 @@ dependencyResolutionManagement {
 }
 ```
 
-For the starter or Compose UI, install Android SDK Platform 37.1 and configure your application module with API 30 as the minimum device version.
+Install Android SDK Platform 37.1. Merge these settings into your Compose app module's `build.gradle.kts`. Keep any existing compatible dependencies and a higher `minSdk` if your app already requires one.
 
 ```kotlin
+android {
+    compileSdk { version = release(37) { minorApiLevel = 1 } }
+    defaultConfig { minSdk = 30 }
+    buildFeatures { compose = true }
+}
+
 dependencies {
     implementation("io.github.orthoepiccrown0:directstream:1.2.0")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.11.0")
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
 }
 ```
 
-The starter brings in the runtime, Compose UI and Firebase provider transitively; one SDK dependency is sufficient. The host supplies its Compose UI and FCM dependencies; see [the complete Gradle setup](#1-add-the-starter). For a custom backend or interface, see [advanced integration](#advanced-module-selection). To run the demo, follow [Run the showcase](#run-the-showcase).
+#### Connect your app to Firebase
+
+If the app already uses Firebase, keep its existing configuration and messaging service. Confirm the default Firebase app uses the same project and sender ID as the calling backend. For a new host, add the plugin shown in [Firebase Android setup](https://firebase.google.com/docs/android/setup) to your existing plugin blocks.
+
+```kotlin
+// Root build.gradle.kts
+plugins {
+    id("com.google.gms.google-services") version "4.6.0" apply false
+}
+```
+
+```kotlin
+// app/build.gradle.kts
+plugins {
+    id("com.google.gms.google-services")
+}
+```
+
+1. Place the Android client file at `app/google-services.json`, alongside the app module's `build.gradle.kts`. Choose the Firebase Android entry matching the installed variant's `applicationId`, including any debug suffix.
+2. Sync Gradle. The plugin generates `project_id`, `google_app_id`, `google_api_key` and `gcm_defaultSenderId`. The Firebase app ID looks like `1:…:android:…` and differs from the Android package name.
+3. Add the following resources in `app/src/main/res/values/directstream.xml`. Replace both example URLs with the values from [backend setup](#configure-the-services). Copy the full database URL including its region. Use the Worker origin **without `/v1`** because the SDK appends the API path.
+
+```xml
+<resources>
+    <string name="direct_stream_database_url" translatable="false">https://your-project-default-rtdb.europe-west1.firebasedatabase.app</string>
+    <string name="direct_stream_worker_url" translatable="false">https://your-worker.your-subdomain.workers.dev</string>
+    <string name="direct_stream_my_code">My code: %1$s</string>
+    <string name="direct_stream_recipient">Other device code</string>
+    <string name="direct_stream_call">Call</string>
+    <string name="direct_stream_registering">Waiting for registration</string>
+</resources>
+```
 
 ### 2. Initialize in Application, before login
 
-For real calls, first [configure Firebase and the Worker](#configure-the-services). Use your host's Firebase-generated resources plus `direct_stream_database_url`, `direct_stream_worker_url`, `app_name` and a monochrome notification icon. Register `.CallingApplication` in your [host manifest](#6-manifest-and-permissions).
+Register `.CallingApplication` in the [host manifest](#6-manifest-and-permissions). If you already have an `Application` subclass, put the initialization in its `onCreate()`. Use your existing `app_name` string and replace `R.drawable.ic_call_notification` with a monochrome notification drawable from your app.
 
 ```kotlin
 import android.app.Application
@@ -116,35 +166,67 @@ suspend fun onLoggedOut(): CallResult {
 }
 ```
 
+For a standalone demo without a login screen, invoke `onLoggedIn(null)` from a host-owned coroutine when the user enables calling. This registers an unnamed installation. The name is optional.
+
 Handle each `CallResult.Failure` and observe `calls.registration` for the registered device/code. Logout clears the local name and disables calling; offline remote revocation must complete before reactivation. Your app separately removes its own authenticated user/device mapping. A name update affects future requests; current calls keep their original snapshot. See [login and logout details](#login-profile-updates-and-logout).
 
 ### 4. Show call UI and forward push
 
-Wrap your Activity's Compose content in `DirectStreamHost`; its `callUi` actions handle permission preflight:
+Call `CallingContent()` inside `setContent { … }` in your `ComponentActivity`. Run `onLoggedIn(displayName)` from the previous step when your app authorizes calling. Without activation there is no device code.
 
 ```kotlin
+import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.epiccrown.directstream.DirectStreamClient
 import com.epiccrown.directstream.api.CallMode
 import com.epiccrown.directstream.ui.DirectStreamHost
 
 @Composable
-fun CallingContent(recipientCode: String) {
+fun CallingContent() {
     val calls = DirectStreamClient.current()
+    val registration by calls.registration.collectAsStateWithLifecycle()
+    var recipient by rememberSaveable { mutableStateOf("") }
     MaterialTheme {
         DirectStreamHost(client = calls) { callUi ->
-            Button(onClick = { callUi.startCall(recipientCode, CallMode.Audio) }) {
-                Text("Call")
+            val code = registration.device?.code
+            Column {
+                if (code != null) {
+                    Text(stringResource(R.string.direct_stream_my_code, code))
+                } else {
+                    Text(registration.failure?.message
+                        ?: stringResource(R.string.direct_stream_registering))
+                }
+                OutlinedTextField(
+                    value = recipient,
+                    onValueChange = { recipient = it },
+                    label = { Text(stringResource(R.string.direct_stream_recipient)) },
+                    singleLine = true,
+                )
+                Button(
+                    enabled = code != null && recipient.isNotBlank(),
+                    onClick = { callUi.startCall(recipient, CallMode.Audio) },
+                ) {
+                    Text(stringResource(R.string.direct_stream_call))
+                }
             }
         }
     }
 }
 ```
 
-Render this inside a `ComponentActivity` and supply the other installation's current device code. `DirectStreamHost` supplies waiting, incoming and in-call screens with accept/decline/cancel/hangup controls. Invoke `callUi.requestIncomingAlerts()` from your own contextual UI to enable incoming alerts. For background/cold-start incoming calls, also [forward FCM messages and token changes](#5-forward-push-messages-and-token-changes), including the current token after activation. Use two configured installations to test a real call.
+**First foreground call.** Keep both installations open and activated. Enter the second device's six-character code on the first, tap **Call**, then accept on the second. Grant microphone access for two-way audio. The host supplies the waiting, incoming and in-call screens. If registration or the call stalls, see [setup diagnostics](#3-setup-diagnostics).
+
+**Background and cold-start alerts.** [Forward the current token after activation](#3-activate-when-the-host-permits-calling) and [handle token changes and messages](#5-forward-push-messages-and-token-changes) in your existing messaging service. Offer `callUi.requestIncomingAlerts()` from your own notification settings UI. See [Firebase and push](docs/wiki/Firebase.md) for routing and retries.
 
 ## What you integrate
 
@@ -158,7 +240,7 @@ The normal integration has four parts: initialize a process-owned client, activa
 | WebRTC audio/video, routing, mute, camera and codec negotiation | Host Activity, branding, theme and push forwarding           |
 | Default call screens, permission preflight and call lifecycle   | Recipient selection and any application-specific history     |
 
-There is no server to self-host. The default provider still needs trusted server-side code: a managed Cloudflare Worker and D1 database, plus Firebase Authentication, Realtime Database and FCM. Device codes locate installations; acceptance authorizes calls; ICE finds a network route. The code alone does not grant signaling or media access.
+The default provider runs its trusted backend on a Cloudflare Worker with D1. It also uses Firebase Authentication, Realtime Database and FCM. Device codes locate installations; acceptance authorizes calls; ICE finds a network route. The code alone does not grant signaling or media access.
 
 | Module                 | Responsibility                                                                                |
 | ---------------------- | --------------------------------------------------------------------------------------------- |
@@ -228,63 +310,136 @@ Recents and preferences are local, with history excluded from backup. Redial sti
 
 ## Configure the services
 
-Skip provisioning when using the already configured demo. For a new integration, create services in the customer's own accounts. This is a fresh setup; there is no old-data import or cutover procedure to run.
+Use this section once per **new** backend. If your team already runs DirectStream, get its Firebase Android configuration and URLs from the owner and [continue with Android](#1-install-the-sdk). For a running Worker, follow [updates and recovery](docs/DEPLOYMENT.md#updates-monitoring-and-recovery).
+
+You need a Firebase project, a Cloudflare account with Workers and D1 access, Node.js 22+ with npm, and a checkout of the [SDK repository](https://github.com/Orthoepiccrown0/webrtc-android). The Android dependency does not include deployable Worker source. Use the repository revision matching your SDK release.
+
+| What you will collect | Where it goes |
+| --- | --- |
+| Android `google-services.json` | Host app module. For the showcase use `showcase/google-services.json`. |
+| Firebase project ID | Worker `FIREBASE_PROJECT_ID`. Use the string ID, not the numeric project number. |
+| Realtime Database HTTPS URL | Worker `FIREBASE_DATABASE_URL` and Android `direct_stream_database_url`. |
+| Private service account JSON | Worker secret `GOOGLE_SERVICE_ACCOUNT_JSON` only. Never put this file in Android resources, source control or the APK. |
+| D1 database UUID | `database_id` of the Worker's `COORDINATION_DB` binding. |
+| Deployed Worker HTTPS URL | Android `direct_stream_worker_url`. The showcase calls it `WORKER_URL`. |
 
 ### 1. Firebase
 
-1. Create a Firebase project and register your host application's Android package.
-2. Enable **Authentication → Sign-in method → Anonymous** for the SDK installation identity.
-3. Create a **Realtime Database**, starting with denied access. Copy its exact regional HTTPS URL.
-4. Publish [firebase/database.rules.json](firebase/database.rules.json). Root `read: false` / `write: false` alone blocks legitimate SDK signaling too; use the complete supplied participant rules. Do not switch the database to public/test mode.
-5. Configure your host's default Firebase app and FCM using the [official Android setup](https://firebase.google.com/docs/android/setup). The SDK's Firebase provider and host FCM must use the same project/sender. Existing hosts retain their Firebase initialization and messaging service.
-6. Create server credentials for the Worker in that same project. Its service account needs authorized Realtime Database REST access and FCM HTTP v1 send permission. Keep the JSON outside the repository and APK. Review least-privilege IAM for these operations; Android Firebase client configuration is not a server credential.
+Use the **same Firebase project** for the Android app, anonymous authentication, database, FCM and Worker credentials. If your app already uses Firebase Messaging, start with its existing project. Keep the existing messaging service. See [FCM coexistence](docs/wiki/Firebase.md).
 
-You can publish rules from the Firebase console or, after installing the pinned development tooling and authenticating the CLI, from the repository root:
+1. In the [Firebase console](https://console.firebase.google.com/), create or select the project. Open **Project settings → General** and copy **Project ID**.
+2. Open **Authentication → Sign-in method**, enable **Anonymous** and save. This gives DirectStream an installation identity separate from your business login.
+3. Open **Realtime Database → Create database**. Choose a region and locked mode. Copy the exact HTTPS URL from the **Data** tab, without any node path or `.json` suffix. The Worker accepts `*.firebasedatabase.app` and `*.firebaseio.com` URLs.
+4. For a **new, empty database**, open **Rules**, paste the complete contents of [firebase/database.rules.json](https://github.com/Orthoepiccrown0/webrtc-android/blob/main/firebase/database.rules.json) from your checkout and select **Publish**. The SDK needs the participant rules under `control` and `rooms`. Leaving just the initial deny-all rules blocks calls.
+5. Under **Project settings → General → Your apps**, add or select the Android app matching your variant's `applicationId`. Download `google-services.json`. For the showcase, register `com.epiccrown.webrtctest`. Each distinct application ID needs a matching Firebase Android entry.
+6. Under **Project settings → Cloud Messaging**, confirm the **Firebase Cloud Messaging API (HTTP v1)** is enabled. Record the sender ID if configuring the showcase manually.
 
-```sh
-npm --prefix firebase ci
-./firebase/node_modules/.bin/firebase login
-./firebase/node_modules/.bin/firebase deploy --only database --project YOUR_PROJECT_ID
-```
+For a command-line alternative to the Rules editor, see [Firebase CLI deployment](docs/DEPLOYMENT.md#optional-firebase-cli-deployment).
 
-If the host already uses Realtime Database, merge these paths/rules with its existing rules and run the security tests before publishing. The root Firebase config targets the database; confirm the selected project/instance before deploying.
+**Sharing an existing Realtime Database?** Preserve existing data and rules. Merge the SDK paths into the rules for the intended instance. Check for path collisions and broad parent grants. [Firebase rules cascade](https://firebase.google.com/docs/database/security), so a parent grant can expose a protected child. Use a separate instance in the same project if you cannot isolate the paths. Point Android and the Worker at that same instance.
+
+#### Create the Worker credential
+
+In [Google Cloud IAM](https://console.cloud.google.com/iam-admin/serviceaccounts), select the same project. Create a dedicated service account for the Worker. It needs [Realtime Database REST read/write access](https://firebase.google.com/docs/database/rest/auth) and [FCM HTTP v1 send permission](https://firebase.google.com/docs/cloud-messaging/send/v1-api). Ask the project administrator to grant the narrowest suitable access. The [Firebase product roles](https://firebase.google.com/docs/projects/iam/roles-predefined-product) to review are **Firebase Realtime Database Admin** and **Firebase Cloud Messaging API Admin**. Both grant broader access than individual operations. The FCM send permission is `cloudmessaging.messages.create`.
+
+Open that account's **Keys → Add key → Create new key → JSON** and save the [private key file](https://cloud.google.com/iam/docs/keys-create-delete) outside the checkout. The Worker reads `project_id`, `client_email` and `private_key`. Its `project_id` must equal `FIREBASE_PROJECT_ID`. The Android `google-services.json` cannot be used for this step.
 
 ### 2. Cloudflare Worker and D1
 
-Install tooling, authenticate and create an empty private database:
+**The checked-in `worker/wrangler.toml` points to the demonstration deployment.** For a new environment, work in your own checkout and replace the demo values before any remote migration or deploy. Choose an unused Worker name and D1 name in the intended account.
+
+#### Create the database
+
+Start at the repository root. Run all remaining Wrangler commands from `worker/`. The examples use `my-calls-coordination` as the new database name.
 
 ```sh
 cd worker
 npm ci
 npx wrangler login
-npx wrangler d1 create directstream-coordination
+npx wrangler whoami
 ```
 
-Edit [worker/wrangler.toml](worker/wrangler.toml): set your Worker name, Firebase project/database URL and the returned D1 ID under `COORDINATION_DB`. For the existing demo, retain its configured values and use its existing database instead of creating another one.
-
-Create the tables and mark the **new empty** database ready:
+Confirm the account before creating the database. If you have multiple accounts, set the top-level `account_id` in `wrangler.toml` to the intended Cloudflare account ID.
 
 ```sh
-npx wrangler d1 migrations apply directstream-coordination --remote
-npx wrangler d1 execute directstream-coordination --remote \
-  --command "INSERT INTO service_metadata (key, value) VALUES ('ready', '1');"
+npx wrangler d1 create my-calls-coordination
 ```
 
-Wrangler calls versioned SQL schema files “migrations”; this command creates the current schema. It does not import old registrations. The ready marker is a one-time initialization step after the schema succeeds, not an error-recovery command for an existing database.
+Copy the returned database UUID. If Wrangler offers to add a binding automatically, decline. The project already defines one. Edit these **existing fields** in `worker/wrangler.toml`, retaining the other settings, rate limiters and cron trigger.
 
-For a first deployment, publish in maintenance mode, install the private Google secret and then enable requests:
+| Location | Field | Example or required value |
+| --- | --- | --- |
+| Top level | `name` | `"my-calls-worker"` |
+| `[vars]` | `FIREBASE_PROJECT_ID` | `"your-project-id"` |
+| `[vars]` | `FIREBASE_DATABASE_URL` | The quoted HTTPS URL from Firebase |
+| `[vars]` | `MAINTENANCE_MODE` | `"true"` for the first deployment |
+| `[vars]` | `TURN_ENABLED` | `"false"` initially |
+| `[[d1_databases]]` | `binding` | Keep `"COORDINATION_DB"` |
+| `[[d1_databases]]` | `database_name` | `"my-calls-coordination"` or the exact name you created |
+| `[[d1_databases]]` | `database_id` | The quoted UUID returned by `d1 create` |
+| `[[d1_databases]]` | `migrations_dir` | Keep `"migrations"` |
+
+#### Initialize the new database once
+
+The following [Wrangler commands](https://developers.cloudflare.com/workers/wrangler/commands/d1/) target the **remote** database identified by the binding above. Confirm the UUID first. Apply the schema and wait for success before running the second command.
 
 ```sh
-npx wrangler deploy --var MAINTENANCE_MODE:true
-npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < /absolute/private/path/service-account.json
-npx wrangler deploy --keep-vars --var MAINTENANCE_MODE:false
+npx wrangler d1 migrations apply COORDINATION_DB --remote
 ```
 
-Use the resulting HTTPS URL in the host configuration. Keep `TURN_ENABLED=false` and `FORCE_RELAY=false` for the direct-only demo. Existing deployments with a valid secret do not need the secret re-entered. [Deployment and operations](docs/DEPLOYMENT.md) documents every environment setting, local development, API routes and safe updates.
+Only for a **fresh, empty database** with the schema installed, write the one-time readiness marker.
 
-### 3. Verify setup before testing media
+```sh
+npx wrangler d1 execute COORDINATION_DB --remote --command "INSERT INTO service_metadata (key, value) VALUES ('ready', '1');"
+```
 
-Check configuration validity, then activate and confirm registration. Verify push reaches `Registered`, and confirm notifications/channel access on the receiving device. Test request → accept → call → hangup with two clients, followed by cancellation while the receiver is locked. A locally valid URL, a successful build or a visible device code is not proof that all cloud services and Android alert permissions work.
+For an existing database, never use that insert to bypass a readiness failure. The following read-only query shows the stored value. A ready database returns `1`.
+
+```sh
+npx wrangler d1 execute COORDINATION_DB --remote --command "SELECT value FROM service_metadata WHERE key = 'ready';"
+```
+
+#### Deploy with the private credential
+
+**First deployment.** With `MAINTENANCE_MODE = "true"` still in the file, deploy the Worker. This keeps requests and scheduled work paused while credentials are missing.
+
+```sh
+npx wrangler deploy
+```
+
+**Upload the secret.** Replace the example path with the private service account file. Use **one** command for your shell. [Wrangler secret put](https://developers.cloudflare.com/workers/configuration/secrets/) deploys a new Worker version immediately.
+
+**macOS or Linux**
+
+```sh
+npx wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON < "/absolute/private/path/service-account.json"
+```
+
+**Windows PowerShell**
+
+```powershell
+Get-Content -Raw -LiteralPath "C:\private\service-account.json" | npx.cmd wrangler secret put GOOGLE_SERVICE_ACCOUNT_JSON
+```
+
+**Enable requests.** After the secret upload succeeds, change `MAINTENANCE_MODE` to `"false"` in the same file and deploy again.
+
+```sh
+npx wrangler deploy
+```
+
+Copy the deployed URL, for example `https://my-calls-worker.your-subdomain.workers.dev`. [Return to step 1 of the Android quick start](#1-install-the-sdk) or [configure the showcase](#prerequisites-and-configuration). Keep relay forcing off while TURN is disabled. See [deployment settings](docs/DEPLOYMENT.md#configuration-reference) for optional TURN and operational limits.
+
+### 3. Setup diagnostics
+
+| Symptom | Where to look first |
+| --- | --- |
+| Android cannot resolve `project_id` or `google_app_id` | Check the Google Services plugin, app module JSON and variant application ID. |
+| A browser shows `405 Use POST` for the Worker URL | Expected for a browser GET. The Worker exposes authenticated POST routes. This response alone does not confirm registration. |
+| Worker reports maintenance or incomplete migration (`503`) | Check the deployed maintenance flag, D1 binding, schema and readiness query. |
+| No code after login | Handle the result of `activate`. Check Anonymous Auth, the Worker origin, Firebase project ID and `calls.registration.value.failure`. |
+| A code appears but incoming requests or signaling fail | Check the exact database URL on both sides, the published participant rules and the Worker's service account permissions. |
+| Foreground calls work but background alerts do not | Check `calls.setup.value.push`, the default app's sender ID, HTTP v1 permissions, token forwarding and notification channel access. `Registered` confirms token registration only. |
+| Requests are accepted but media cannot connect on some networks | Direct connectivity may be blocked. See [TURN configuration](docs/DEPLOYMENT.md#turn). |
 
 ## Integrate into your application
 
@@ -292,35 +447,7 @@ The examples use application-owned configuration and Android resource strings. S
 
 ### 1. Add the starter
 
-Configure Maven Central in `settings.gradle.kts`:
-
-```kotlin
-dependencyResolutionManagement {
-    repositories {
-        google()
-        mavenCentral()
-    }
-}
-```
-
-Then add the SDK and the host's push/coroutine dependencies:
-
-```kotlin
-android {
-    compileSdk { version = release(37) { minorApiLevel = 1 } }
-    defaultConfig { minSdk = 30 }
-    buildFeatures { compose = true }
-}
-
-dependencies {
-    implementation("io.github.orthoepiccrown0:directstream:1.2.0")
-    // These versions match this repository; align with your application's dependency policy.
-    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
-    implementation("com.google.firebase:firebase-messaging")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.10.2")
-}
-```
+Follow [Install the SDK](#1-install-the-sdk) for the repositories, app module dependencies and compile SDK. Then [connect the Firebase Android app](#connect-your-app-to-firebase) and add both endpoint resources.
 
 Use your normal Compose-enabled Android application configuration, including Activity Compose and Material 3 dependencies. See [publication checks](docs/PUBLICATION.md) and the runnable [standalone consumer](integration-consumer/build.gradle.kts).
 
@@ -341,7 +468,7 @@ Gradle resolves shared SDK and WebRTC dependencies automatically. Kotlin package
 
 This example uses Firebase resources generated by the host's Firebase setup. Define `direct_stream_database_url`, `direct_stream_worker_url` and `app_name` in the host's resources. Use a monochrome notification icon owned by your app.
 
-Use the complete `CallingApplication` example in [Quick start](#quick-start), which initializes the client once with `participantName = null`. The `calls` property there is the returned `DirectStreamClient`; other components can retrieve that same client with `DirectStreamClient.current()` after Application initialization. `currentOrNull()` returns null before initialization instead of throwing.
+Use the complete `CallingApplication` example in [Initialize in Application](#2-initialize-in-application-before-login), which initializes the client once with `participantName = null`. The `calls` property there is the returned `DirectStreamClient`; other components can retrieve that same client with `DirectStreamClient.current()` after Application initialization. `currentOrNull()` returns null before initialization instead of throwing.
 
 Initialization also runs during cold-start push delivery. It validates configuration and discovers codecs without permission prompts, registration or capture. Equivalent initialization reuses the process client; conflicting configuration fails clearly. Keep the client above Activities/ViewModels and never create another native media engine for the same integration.
 
